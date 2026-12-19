@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using Herculan.Engine.Settings;
 using ImGuiNET;
@@ -18,6 +19,17 @@ public static class FpsOverlay {
 	private const float Inset = 12f;
 
 	private static float _smoothed;
+	private static float _frameMs;
+	private static float _updateMs;
+	private static float _renderMs;
+
+	/// <summary>Records how long the turn's update took, from a <see cref="Stopwatch.GetTimestamp"/> start.</summary>
+	public static void NoteUpdate(long started) =>
+		_updateMs = SmoothMs(_updateMs, started);
+
+	/// <summary>Records how long the turn's render took, from a <see cref="Stopwatch.GetTimestamp"/> start.</summary>
+	public static void NoteRender(long started) =>
+		_renderMs = SmoothMs(_renderMs, started);
 
 	/// <summary>
 	/// Draws the readout when the tweak is on. Call between ImGui's update and its render, after the rest of the
@@ -26,6 +38,7 @@ public static class FpsOverlay {
 	public static void Draw() {
 		if (!TweakSettings.Current.GetSettingValue(TweakSettingDefinitions.ShowFps)) {
 			_smoothed = 0f;
+			_frameMs = 0f;
 			return;
 		}
 
@@ -33,6 +46,8 @@ public static class FpsOverlay {
 		if (dt > 0f && dt < 1f) {
 			float instant = 1f / dt;
 			_smoothed = _smoothed <= 0f ? instant : _smoothed + (instant - _smoothed) * Smooth;
+			float frame = dt * 1000f;
+			_frameMs = _frameMs <= 0f ? frame : _frameMs + (frame - _frameMs) * Smooth;
 		}
 
 		var io = ImGui.GetIO();
@@ -43,9 +58,15 @@ public static class FpsOverlay {
 			| ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav
 			| ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoInputs;
 		if (ImGui.Begin("##fps", flags)) {
-			ImGui.Text($"{Math.Round(_smoothed):0} FPS");
+			ImGui.Text($"{Math.Round(_smoothed):0} FPS  {_frameMs:0.0} ms");
+			ImGui.Text($"upd {_updateMs:0.0}  draw {_renderMs:0.0}");
 		}
 
 		ImGui.End();
+	}
+
+	private static float SmoothMs(float previous, long started) {
+		float ms = (float)((Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency);
+		return previous <= 0f ? ms : previous + (ms - previous) * Smooth;
 	}
 }

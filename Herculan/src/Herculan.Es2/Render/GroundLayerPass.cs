@@ -124,19 +124,27 @@ public sealed class GroundLayerPass : IDisposable {
 	/// by it. Returns the walk's order, which the ground shapes are ranked by. Under the widescreen aspect ratio the filing
 	/// also draws a structure the walk misses while it is on screen (<see cref="ObjectDrawTable.File"/>).
 	/// </summary>
-	private static TerrainPaintOrder FileObjects(Camera camera, float aspect, GroundShapeLayer ground) {
+	private TerrainPaintOrder FileObjects(Camera camera, float aspect, GroundShapeLayer ground) {
 		var grid = ground.Grid;
 		var viewer = camera.Position;
 		var rotation = camera.ViewRotation;
 		var edges = camera.EdgeSlopes(aspect);
 		ground.Region.Update(grid, viewer, rotation, edges);
+		TerrainClip.Apply(ground.Terrain.Mesh, grid, ground.Region);
 		var order = TerrainPaintOrder.For(grid, viewer, camera.SimHeading);
-		ViewSphereTest? reachesView = TweakSettingDefinitions.Widescreen
-			? new ViewSphereTest(viewer, rotation, edges)
-			: null;
+		ViewSphereTest? reachesView = null;
+		if (TweakSettingDefinitions.Widescreen) {
+			_reachesView = new ViewSphereTest(viewer, rotation, edges);
+			reachesView = _reachesView;
+		}
+
 		ground.Objects.File(grid, ground.Region, viewer, order, reachesView);
 		return order;
 	}
+
+	private ViewSphereTest? _reachesView;
+	private readonly List<(SceneItem Item, uint Rank, int Distance, int Sequence)> _ranked = new();
+	private readonly List<(SceneItem Item, uint Rank)> _rankOrder = new();
 
 	/// <summary>
 	/// The ground shapes' side of it: files each shape under the cell
@@ -152,15 +160,16 @@ public sealed class GroundLayerPass : IDisposable {
 		var grid = ground.Grid;
 		var viewer = camera.Position;
 
-		var ranked = new List<(SceneItem Item, uint Rank, int Distance)>(
-			ground.Shapes.Count + ground.ObjectGround.Count);
+		var ranked = _ranked;
+		ranked.Clear();
+		int sequence = 0;
 		foreach (var shape in ground.Shapes) {
 			var cell = grid.PickDrawCell(shape.Position, shape.Radius, viewer, ground.Region);
 			if (ground.ShapesFollowWalk && cell is { } filed && !ground.Objects.CellDrawn(filed)) {
 				continue;
 			}
 
-			ranked.Add((shape.Item, RankOf(cell), -1));
+			ranked.Add((shape.Item, RankOf(cell), -1, sequence++));
 		}
 
 		// A structure's ground plane, under the cell its object was filed under this pass. Within that
@@ -173,13 +182,16 @@ public sealed class GroundLayerPass : IDisposable {
 				continue;
 			}
 
-			ranked.Add((item, RankOf(entry.Cell), entry.Position.ApproxDistanceTo(viewer)));
+			ranked.Add((item, RankOf(entry.Cell), entry.Position.ApproxDistanceTo(viewer), sequence++));
 		}
 
 		// Stable, so shapes sharing a cell keep the order they were given in.
-		var result = ranked.OrderBy(entry => entry.Rank).ThenByDescending(entry => entry.Distance < 0)
-			.ThenByDescending(entry => entry.Distance)
-			.Select(entry => (entry.Item, entry.Rank)).ToList();
+		ranked.Sort(CompareRanked);
+		var result = _rankOrder;
+		result.Clear();
+		foreach (var entry in ranked) {
+			result.Add((entry.Item, entry.Rank));
+		}
 
 		_paintRanks ??= new TerrainPaintRankBuffer(_gl);
 		_paintRanks.Draw(ground.Terrain, grid, order, camera.ViewMatrix, projection,
@@ -190,6 +202,22 @@ public sealed class GroundLayerPass : IDisposable {
 		// A cell's place in this view's walk; the no-cell bucket is drawn after all of it.
 		uint RankOf((int X, int Y)? cell) =>
 			cell is { } filed ? order.Rank(filed.X, filed.Y) : TerrainPaintOrder.AfterTerrain;
+	}
+
+	private static int CompareRanked((SceneItem Item, uint Rank, int Distance, int Sequence) a,
+			(SceneItem Item, uint Rank, int Distance, int Sequence) b) {
+		int order = a.Rank.CompareTo(b.Rank);
+		if (order != 0) {
+			return order;
+		}
+
+		order = (b.Distance < 0).CompareTo(a.Distance < 0);
+		if (order != 0) {
+			return order;
+		}
+
+		order = b.Distance.CompareTo(a.Distance);
+		return order != 0 ? order : a.Sequence.CompareTo(b.Sequence);
 	}
 
 	public void Dispose() => _paintRanks?.Dispose();

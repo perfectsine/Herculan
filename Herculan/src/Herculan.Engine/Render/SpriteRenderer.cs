@@ -81,7 +81,8 @@ public sealed class SpriteRenderer : IDisposable {
 	private readonly ShaderProgram _shader;
 	private readonly uint _vertexArray;
 	private readonly uint _vertexBuffer;
-	private readonly SpriteVertex[] _quad = new SpriteVertex[6];
+	private SpriteVertex[] _batch = new SpriteVertex[96];
+	private int _batchCount;
 
 	public SpriteRenderer(GL gl) {
 		_gl = gl;
@@ -130,13 +131,28 @@ public sealed class SpriteRenderer : IDisposable {
 		_gl.BindVertexArray(_vertexArray);
 		_gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vertexBuffer);
 
-		foreach (var batch in batches) {
-			Draw(batch, view, camera.NearPlane);
+		int index = 0;
+		while (index < batches.Count) {
+			var first = batches[index];
+			_batchCount = 0;
+			Draw(first, view, camera.NearPlane);
+			int next = index + 1;
+			while (next < batches.Count && SameSurface(first, batches[next])) {
+				Draw(batches[next], view, camera.NearPlane);
+				next++;
+			}
+
+			Flush();
+			index = next;
 		}
 
 		_gl.BindVertexArray(0);
 		_gl.DepthMask(true);
 	}
+
+	private static bool SameSurface(in SpriteBatch a, in SpriteBatch b) =>
+		a.TextureHandle == b.TextureHandle && a.PaletteHandle == b.PaletteHandle
+		&& a.Filing is not { Drawn: false } && b.Filing is not { Drawn: false };
 
 	/// <summary>
 	/// Draws one batch as its entry's turn in a painter's-order draw: placed through
@@ -160,7 +176,9 @@ public sealed class SpriteRenderer : IDisposable {
 		_gl.DepthMask(false);
 		_gl.BindVertexArray(_vertexArray);
 		_gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vertexBuffer);
+		_batchCount = 0;
 		Draw(batch, camera.ViewMatrix, camera.NearPlane);
+		Flush();
 		_gl.BindVertexArray(0);
 		_gl.DepthMask(true);
 	}
@@ -287,15 +305,26 @@ public sealed class SpriteRenderer : IDisposable {
 		Vector3 bottomRight = topRight + down * height;
 		Vector3 bottomLeft = topLeft + down * height;
 
-		_quad[0] = new SpriteVertex(topLeft, new Vector2(rect.U0, rect.V0));
-		_quad[1] = new SpriteVertex(topRight, new Vector2(rect.U1, rect.V0));
-		_quad[2] = new SpriteVertex(bottomRight, new Vector2(rect.U1, rect.V1));
-		_quad[3] = _quad[0];
-		_quad[4] = _quad[2];
-		_quad[5] = new SpriteVertex(bottomLeft, new Vector2(rect.U0, rect.V1));
+		if (_batchCount + 6 > _batch.Length) {
+			Array.Resize(ref _batch, _batch.Length * 2);
+		}
 
-		_gl.BufferData<SpriteVertex>(BufferTargetARB.ArrayBuffer, _quad, BufferUsageARB.DynamicDraw);
-		_gl.DrawArrays(PrimitiveType.Triangles, 0, 6);
+		_batch[_batchCount++] = new SpriteVertex(topLeft, new Vector2(rect.U0, rect.V0));
+		_batch[_batchCount++] = new SpriteVertex(topRight, new Vector2(rect.U1, rect.V0));
+		_batch[_batchCount++] = new SpriteVertex(bottomRight, new Vector2(rect.U1, rect.V1));
+		_batch[_batchCount++] = _batch[_batchCount - 3];
+		_batch[_batchCount++] = _batch[_batchCount - 2];
+		_batch[_batchCount++] = new SpriteVertex(bottomLeft, new Vector2(rect.U0, rect.V1));
+	}
+
+	private void Flush() {
+		if (_batchCount == 0) {
+			return;
+		}
+
+		_gl.BufferData<SpriteVertex>(BufferTargetARB.ArrayBuffer, _batch.AsSpan(0, _batchCount), BufferUsageARB.DynamicDraw);
+		_gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)_batchCount);
+		_batchCount = 0;
 	}
 
 	public void Dispose() {

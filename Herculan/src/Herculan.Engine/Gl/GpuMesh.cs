@@ -20,6 +20,10 @@ public sealed class GpuMesh : IDisposable {
 	private readonly GL _gl;
 	private readonly uint _vertexArray;
 	private readonly uint _vertexBuffer;
+	private uint _indexBuffer;
+	private int _indexCount;
+	private bool _indexed;
+	private uint[] _indices = Array.Empty<uint>();
 
 	/// <param name="triangleVertexCount">
 	/// How many leading vertices are triangle corners; the rest are line-segment endpoint pairs and
@@ -160,6 +164,41 @@ public sealed class GpuMesh : IDisposable {
 		BoundsMax = max;
 	}
 
+	/// <summary>
+	/// Draws only the listed triangle vertices, by index into this mesh. An empty span draws no
+	/// triangles. Terrain uses this to submit the visible region's cells and nothing else.
+	/// </summary>
+	/// <param name="indices">Vertex indices, three per triangle.</param>
+	public void SetTriangleIndices(ReadOnlySpan<uint> indices) {
+		_indexed = true;
+		_indexCount = indices.Length;
+		if (_indexCount == 0) {
+			return;
+		}
+
+		if (_indices.Length < _indexCount) {
+			_indices = new uint[_indexCount];
+		}
+
+		indices.CopyTo(_indices);
+		if (_indexBuffer == 0) {
+			_indexBuffer = _gl.GenBuffer();
+			_gl.BindVertexArray(_vertexArray);
+			_gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _indexBuffer);
+			_gl.BindVertexArray(0);
+		}
+
+		_gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _indexBuffer);
+		_gl.BufferData(BufferTargetARB.ElementArrayBuffer, indices, BufferUsageARB.DynamicDraw);
+		_gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, 0);
+	}
+
+	/// <summary>Draws every triangle again, as <see cref="Draw()"/> did before any index list was set.</summary>
+	public void ClearTriangleIndices() {
+		_indexed = false;
+		_indexCount = 0;
+	}
+
 	/// <summary>Draws every range once, each line and point one pixel wide.</summary>
 	public void Draw() => Draw(1, null);
 
@@ -180,7 +219,13 @@ public sealed class GpuMesh : IDisposable {
 
 		_gl.BindVertexArray(_vertexArray);
 
-		if (TriangleVertexCount > 0) {
+		if (_indexed) {
+			if (_indexCount > 0) {
+				unsafe {
+					_gl.DrawElements(PrimitiveType.Triangles, (uint)_indexCount, DrawElementsType.UnsignedInt, (void*)0);
+				}
+			}
+		} else if (TriangleVertexCount > 0) {
 			_gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)TriangleVertexCount);
 		}
 
@@ -240,6 +285,10 @@ public sealed class GpuMesh : IDisposable {
 	}
 
 	public void Dispose() {
+		if (_indexBuffer != 0) {
+			_gl.DeleteBuffer(_indexBuffer);
+		}
+
 		_gl.DeleteBuffer(_vertexBuffer);
 		_gl.DeleteVertexArray(_vertexArray);
 	}

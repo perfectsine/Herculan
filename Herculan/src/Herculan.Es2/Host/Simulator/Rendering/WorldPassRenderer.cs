@@ -27,6 +27,7 @@ sealed class WorldPassRenderer : IDisposable {
 	private readonly WorldDrawPass _draw;
 	private readonly WorldDrawItems _world;
 	private readonly TransientDrawItems _transient;
+	private readonly List<SceneItem> _visible = new();
 
 	public WorldPassRenderer(GL gl, MissionScene scene, Camera camera, DebugOptions debugOptions,
 			WorldDrawItems world, TransientDrawItems transient) {
@@ -92,8 +93,12 @@ sealed class WorldPassRenderer : IDisposable {
 	public bool DrawsBeams => _beams != null;
 
 	/// <summary>What this frame's cameras draw: the kept items, less the player's while <see cref="LeavePlayerOut"/>, and every transient one.</summary>
-	public IEnumerable<SceneItem> VisibleItems() =>
-		(LeavePlayerOut ? _world.Piloted : _world.All).Concat(_transient.Items);
+	public IReadOnlyList<SceneItem> VisibleItems() {
+		_visible.Clear();
+		_visible.AddRange(LeavePlayerOut ? _world.Piloted : _world.All);
+		_visible.AddRange(_transient.Items);
+		return _visible;
+	}
 
 	/// <summary>The world into one viewport, from a view.</summary>
 	/// <param name="view">The view's camera.</param>
@@ -147,7 +152,10 @@ sealed class WorldPassRenderer : IDisposable {
 		var riding = groundLayer.Objects.CameraAttachedTo;
 		groundLayer.Objects.CameraAttachedTo = null;
 
-		DrawWorld(view, _world.All.Concat(_transient.Items), groundLayer, x, y, width, height);
+		_visible.Clear();
+		_visible.AddRange(_world.All);
+		_visible.AddRange(_transient.Items);
+		DrawWorld(view, _visible, groundLayer, x, y, width, height);
 
 		groundLayer.Objects.CameraAttachedTo = riding;
 		terrainItem.TextureHandle = terrainTexture;

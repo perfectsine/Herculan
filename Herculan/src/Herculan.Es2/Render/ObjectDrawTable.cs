@@ -56,11 +56,26 @@ public sealed class DrawEntry : IDrawFiling {
 		Subject = subject;
 	}
 
+	/// <summary>Puts this entry back to a newly constructed one for <paramref name="subject"/>, for a frame pool.</summary>
+	internal void Reset(object subject) {
+		Subject = subject;
+		Tag = default;
+		Position = default;
+		FilingRadius = 0;
+		FileWith = null;
+		ShapeRadius = 0;
+		EntryHeight = 0;
+		HiddenWhenRidden = null;
+		Drawn = true;
+		Cell = null;
+		FilingIndex = int.MaxValue - 1;
+	}
+
 	/// <summary>
 	/// What the entry draws. Another entry's <see cref="FileWith"/> names it by this, and the camera's
 	/// attached object is compared against it.
 	/// </summary>
-	public object Subject { get; }
+	public object Subject { get; private set; }
 
 	/// <summary>The tag the draw-distance pick reads.</summary>
 	public ObjectTypeTag Tag { get; set; }

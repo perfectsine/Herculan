@@ -407,7 +407,7 @@ public static class Es1MissionHost {
 			// ES1 has no lighting table. Its distance fade comes from two sources: its own bands, which Es1Shading uses to re-point each
 			// object's ramps (docs/es1/rendering/polygon-shading.md#the-distance-bands), and the textured ground's fade tables
 			// (Es1TexturedGround, docs/es1/rendering/ground-and-sky.md#the-textured-ground).
-			renderer = new SceneRenderer(gl) {
+			renderer = new SceneRenderer(gl, textureWalk: true) {
 				SkyColor = MissingSky,
 				FogEnabled = false,
 				LightDirection = Es1Sun.Direction,

@@ -139,6 +139,32 @@ public sealed class SceneItem {
 	/// </summary>
 	public BspDrawGroup? BspGroup { get; set; }
 
+	/// <summary>
+	/// Puts this item back to a newly constructed one drawing <paramref name="mesh"/>, so a frame's
+	/// transient list can reuse the instance instead of allocating another.
+	/// </summary>
+	public void Reset(GpuMesh mesh, Matrix4x4 transform, uint? textureHandle = null, bool fullbright = false) {
+		Mesh = mesh;
+		Transform = transform;
+		TextureHandle = textureHandle;
+		Fullbright = fullbright;
+		Visible = true;
+		DetailSelected = true;
+		Filing = null;
+		ShowGrid = false;
+		ShowHighlight = false;
+		RepointedRamps = null;
+		LightSubject = null;
+		LightAnchor = null;
+		CellQuantisedFog = false;
+		GroundFill = false;
+		RgbTexture = false;
+		BspGroup = null;
+		BspLeaf = 0;
+		PaintLayer = 0;
+		TextureWalk = null;
+	}
+
 	/// <summary>Which child of <see cref="BspGroup"/> — the <see cref="BspLeaf.Index"/> its geometry was built under.</summary>
 	public int BspLeaf { get; set; }
 
@@ -259,6 +285,7 @@ public sealed class SceneRenderer : IDisposable {
 	private readonly GL _gl;
 	private readonly ShaderProgram _shader;
 	private readonly bool _hasGrid;
+	private readonly bool _hasTextureWalk;
 	private GpuTexture? _shadeRampTexture;
 	private GpuTexture? _paletteRampTexture;
 	private GpuTexture? _impactShadeRampTexture;
@@ -299,12 +326,21 @@ public sealed class SceneRenderer : IDisposable {
 	/// a tool, and this way none of it — not a uniform, not a varying, not a branch — reaches the
 	/// program the game is drawn with.
 	/// </param>
-	public SceneRenderer(GL gl, bool editorGrid = false) {
+	/// <param name="textureWalk">
+	/// Compiles Earthsiege's screen-space texture walk into the scene program, for items that carry a
+	/// <see cref="SceneItem.TextureWalk"/>. Off by default: Earthsiege 2 never sets a walk table, and
+	/// leaving the walk out keeps its uniforms and its per-fragment loop out of the program ES2 draws with.
+	/// </param>
+	public SceneRenderer(GL gl, bool editorGrid = false, bool textureWalk = false) {
 		_gl = gl;
 		_hasGrid = editorGrid;
-		_shader = editorGrid
-			? ShaderProgram.Load(gl, "Scene.glsl", "EDITOR_GRID")
-			: ShaderProgram.Load(gl, "Scene.glsl");
+		_hasTextureWalk = textureWalk;
+		_shader = (editorGrid, textureWalk) switch {
+			(true, true) => ShaderProgram.Load(gl, "Scene.glsl", "EDITOR_GRID", "TEXTURE_WALK"),
+			(true, false) => ShaderProgram.Load(gl, "Scene.glsl", "EDITOR_GRID"),
+			(false, true) => ShaderProgram.Load(gl, "Scene.glsl", "TEXTURE_WALK"),
+			_ => ShaderProgram.Load(gl, "Scene.glsl"),
+		};
 
 		_gl.Enable(EnableCap.DepthTest);
 		_gl.DepthFunc(DepthFunction.Less);
@@ -685,6 +721,15 @@ public sealed class SceneRenderer : IDisposable {
 	/// <summary>The <c>uTextureWalk</c> last uploaded this pass, for the same reason.</summary>
 	private bool _walking;
 
+	private int _uploadedFullbright = -1;
+	private int _uploadedGroundFill = -1;
+	private int _uploadedRgbTexture = -1;
+	private float _uploadedFogBias = float.NaN;
+	private uint _uploadedTexture = uint.MaxValue;
+	private int _uploadedTextureEnabled = -1;
+	private int _uploadedGrid = -1;
+	private int _uploadedHighlight = -1;
+
 	/// <summary>The distance colour bands' ramps last uploaded this pass, for the same reason.</summary>
 	private IReadOnlyList<BandRamp>? _uploadedBandRamps;
 
@@ -737,14 +782,25 @@ public sealed class SceneRenderer : IDisposable {
 		_shader.SetInt("uPaintRankTest", 0);
 
 		// The same for the walked faces' samplerBuffer, and what their walk projects with (SceneItem.TextureWalk).
-		_shader.SetInt("uTextureWalkFaces", TextureWalkUnit);
-		_shader.SetInt("uTextureWalk", 0);
+		if (_hasTextureWalk) {
+			_shader.SetInt("uTextureWalkFaces", TextureWalkUnit);
+			_shader.SetInt("uTextureWalk", 0);
+			_shader.SetVector2("uViewportSize", new Vector2(System.Math.Max(viewportWidth, 1), System.Math.Max(viewportHeight, 1)));
+			_shader.SetVector2("uViewportOrigin", new Vector2(viewportX, viewportY));
+			_shader.SetFloat("uNearPlane", camera.NearPlane);
+		}
+
 		_passViewportSize = new Vector2(System.Math.Max(viewportWidth, 1), System.Math.Max(viewportHeight, 1));
-		_shader.SetVector2("uViewportSize", _passViewportSize);
 		_shader.SetVector2("uClipPixelOffset", Vector2.Zero);
-		_shader.SetVector2("uViewportOrigin", new Vector2(viewportX, viewportY));
-		_shader.SetFloat("uNearPlane", camera.NearPlane);
 		_walking = false;
+		_uploadedFullbright = -1;
+		_uploadedGroundFill = -1;
+		_uploadedRgbTexture = -1;
+		_uploadedFogBias = float.NaN;
+		_uploadedTexture = uint.MaxValue;
+		_uploadedTextureEnabled = -1;
+		_uploadedGrid = -1;
+		_uploadedHighlight = -1;
 
 		if (_hasGrid) {
 			_shader.SetVector3("uGridColor", Grid.Color);
@@ -1068,8 +1124,17 @@ public sealed class SceneRenderer : IDisposable {
 			_uploadedLightCount = lightCount;
 		}
 		if (_hasGrid) {
-			_shader.SetInt("uGridEnabled", item.ShowGrid ? 1 : 0);
-			_shader.SetInt("uHighlightEnabled", item.ShowHighlight ? 1 : 0);
+			int grid = item.ShowGrid ? 1 : 0;
+			if (grid != _uploadedGrid) {
+				_shader.SetInt("uGridEnabled", grid);
+				_uploadedGrid = grid;
+			}
+
+			int highlight = item.ShowHighlight ? 1 : 0;
+			if (highlight != _uploadedHighlight) {
+				_shader.SetInt("uHighlightEnabled", highlight);
+				_uploadedHighlight = highlight;
+			}
 		}
 
 		// WorldShades_ApplyForObject (0042e8e8), run per drawn object as ObjList_DrawEntryRender runs it — see
@@ -1087,10 +1152,29 @@ public sealed class SceneRenderer : IDisposable {
 			_uploadedBandRamps = bandRamps;
 		}
 
-		_shader.SetInt("uFullbright", item.Fullbright ? 1 : 0);
-		_shader.SetInt("uGroundFill", item.GroundFill ? 1 : 0);
-		_shader.SetInt("uRgbTexture", item.RgbTexture ? 1 : 0);
-		_shader.SetFloat("uFogDepthBias", item.CellQuantisedFog ? _cellFogBias : 0f);
+		int fullbright = item.Fullbright ? 1 : 0;
+		if (fullbright != _uploadedFullbright) {
+			_shader.SetInt("uFullbright", fullbright);
+			_uploadedFullbright = fullbright;
+		}
+
+		int groundFill = item.GroundFill ? 1 : 0;
+		if (groundFill != _uploadedGroundFill) {
+			_shader.SetInt("uGroundFill", groundFill);
+			_uploadedGroundFill = groundFill;
+		}
+
+		int rgbTexture = item.RgbTexture ? 1 : 0;
+		if (rgbTexture != _uploadedRgbTexture) {
+			_shader.SetInt("uRgbTexture", rgbTexture);
+			_uploadedRgbTexture = rgbTexture;
+		}
+
+		float fogBias = item.CellQuantisedFog ? _cellFogBias : 0f;
+		if (fogBias != _uploadedFogBias) {
+			_shader.SetFloat("uFogDepthBias", fogBias);
+			_uploadedFogBias = fogBias;
+		}
 		var repointed = item.RepointedRamps ?? Array.Empty<BandRamp>();
 		if (!ReferenceEquals(repointed, _uploadedRepointedRamps)) {
 			int count = System.Math.Min(repointed.Count, BandRamp.MaxPerItem);
@@ -1103,22 +1187,32 @@ public sealed class SceneRenderer : IDisposable {
 		}
 
 		// Bind texture if available, otherwise use flat shading.
-		if (item.TextureHandle.HasValue) {
-			_shader.SetSamplerTexture("uTexture", item.TextureHandle.Value, 0);
-			_shader.SetInt("uTextureEnabled", 1);
-		} else {
+		if (item.TextureHandle is { } texture) {
+			if (_uploadedTexture != texture) {
+				_shader.SetSamplerTexture("uTexture", texture, 0);
+				_uploadedTexture = texture;
+			}
+
+			if (_uploadedTextureEnabled != 1) {
+				_shader.SetInt("uTextureEnabled", 1);
+				_uploadedTextureEnabled = 1;
+			}
+		} else if (_uploadedTextureEnabled != 0) {
 			_shader.SetInt("uTextureEnabled", 0);
+			_uploadedTextureEnabled = 0;
 		}
 
-		if (item.TextureWalk is { } walk) {
-			_gl.ActiveTexture(TextureUnit.Texture0 + TextureWalkUnit);
-			_gl.BindTexture(TextureTarget.TextureBuffer, walk.Handle);
-			_gl.ActiveTexture(TextureUnit.Texture0);
-		}
+		if (_hasTextureWalk) {
+			if (item.TextureWalk is { } walk) {
+				_gl.ActiveTexture(TextureUnit.Texture0 + TextureWalkUnit);
+				_gl.BindTexture(TextureTarget.TextureBuffer, walk.Handle);
+				_gl.ActiveTexture(TextureUnit.Texture0);
+			}
 
-		if (_walking != (item.TextureWalk != null)) {
-			_walking = item.TextureWalk != null;
-			_shader.SetInt("uTextureWalk", _walking ? 1 : 0);
+			if (_walking != (item.TextureWalk != null)) {
+				_walking = item.TextureWalk != null;
+				_shader.SetInt("uTextureWalk", _walking ? 1 : 0);
+			}
 		}
 
 		item.Mesh.Draw(LinePolyPixels, _setPixelOffset ??= SetPixelOffset);

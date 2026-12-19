@@ -503,6 +503,8 @@ vec3 paintDiscs(vec3 lit) {
 
 #endif
 
+#ifdef TEXTURE_WALK
+
 // The textured faces' row walk, for an item with a SceneItem.TextureWalk: VGA8_FillBitmapPolygon (ES1DBSIM 000534ac)
 // in clip mode 2, the mode the scene is drawn in (docs/es1/rendering/polygon-shading.md#the-display-drivers and
 // #bitmap-fills-brush-modes-5-and-7), evaluated for this one fragment over the whole face its triangle was fanned out
@@ -686,6 +688,8 @@ int walkTexel(out ivec2 at) {
 	return 1;
 }
 
+#endif
+
 void main() {
 	if (uPaintRankTest && texelFetch(uPaintRank, ivec2(gl_FragCoord.xy), 0).r > uEntryRank) {
 		discard;
@@ -719,15 +723,23 @@ void main() {
 	bool textured = uTextureEnabled && vTextured > 0.5;
 	bool texturedExact = false;
 	if (textured) {
+#ifdef TEXTURE_WALK
 		ivec2 walkAt;
 		int walked = uTextureWalk ? walkTexel(walkAt) : -1;
+#else
+		int walked = -1;
+#endif
 		if (walked == 0) {
 			discard;
 		}
 
 		vec4 texel;
 		if (walked > 0) {
+#ifdef TEXTURE_WALK
 			texel = texelFetch(uTexture, walkAt, 0);
+#else
+			texel = vec4(0.0);
+#endif
 		} else {
 			// A textured quad's corners carry homogeneous UVs so that both of its triangles
 			// resolve to the one projective map the original's quad rasterizer walks — see

@@ -19,6 +19,9 @@ public sealed class DrawFiling(MissionScene scene) {
 
 	// This frame's transient entries in the order they were made, the beam spans' among them.
 	private readonly List<DrawEntry> _frameOrder = new();
+	private readonly List<DrawEntry> _framePool = new();
+	private int _frameUsed;
+	private readonly List<DrawEntry>[] _pools = [[], [], [], [], [], []];
 
 	/// <summary>
 	/// The entry of a machine, a structure or a flyer, made the first time it is asked for and kept: the object
@@ -49,13 +52,12 @@ public sealed class DrawFiling(MissionScene scene) {
 	public DrawEntry FrameEntry(object subject, ObjectTypeTag tag, Vec3i position, int shapeRadius,
 			SimObject? fileWith = null) {
 		if (!_frameEntries.TryGetValue(subject, out var entry)) {
-			entry = new DrawEntry(subject) {
-				Tag = tag,
-				Position = position,
-				FilingRadius = shapeRadius,
-				ShapeRadius = shapeRadius,
-				FileWith = fileWith,
-			};
+			entry = Rent(subject);
+			entry.Tag = tag;
+			entry.Position = position;
+			entry.FilingRadius = shapeRadius;
+			entry.ShapeRadius = shapeRadius;
+			entry.FileWith = fileWith;
 			_frameEntries[subject] = entry;
 			_frameOrder.Add(entry);
 		}
@@ -71,7 +73,9 @@ public sealed class DrawFiling(MissionScene scene) {
 	/// <param name="tracer">The beam tracer.</param>
 	/// <param name="start">The span's start point.</param>
 	public DrawEntry SpanEntry(BeamTracer tracer, Vec3i start) {
-		var entry = new DrawEntry(tracer) { Tag = ObjectTypeTag.Projectile, Position = start };
+		var entry = Rent(tracer);
+		entry.Tag = ObjectTypeTag.Projectile;
+		entry.Position = start;
 		_frameOrder.Add(entry);
 		return entry;
 	}
@@ -80,6 +84,17 @@ public sealed class DrawFiling(MissionScene scene) {
 	public void BeginFrame() {
 		_frameEntries.Clear();
 		_frameOrder.Clear();
+		_frameUsed = 0;
+	}
+
+	private DrawEntry Rent(object subject) {
+		if (_frameUsed == _framePool.Count) {
+			_framePool.Add(new DrawEntry(subject));
+		}
+
+		var entry = _framePool[_frameUsed++];
+		entry.Reset(subject);
+		return entry;
 	}
 
 	/// <summary>
@@ -112,8 +127,17 @@ public sealed class DrawFiling(MissionScene scene) {
 			}
 		}
 
-		// Stable, so each pool keeps the order its entries were made in.
-		table.Entries.AddRange(_frameOrder.OrderBy(entry => PoolOrder(entry.Tag)));
+		foreach (var pool in _pools) {
+			pool.Clear();
+		}
+
+		foreach (var entry in _frameOrder) {
+			_pools[PoolOrder(entry.Tag)].Add(entry);
+		}
+
+		foreach (var pool in _pools) {
+			table.Entries.AddRange(pool);
+		}
 
 		// Every object of the class, drawn or not: a structure with no model of its own still files the
 		// machines standing in it.

@@ -120,10 +120,19 @@ public sealed class HostWindow : IDisposable {
 				return 1f;
 			}
 
+			if (_contentScaleMonitor == (nint)monitor && _contentScale > 0f) {
+				return _contentScale;
+			}
+
 			glfw.GetMonitorContentScale(monitor, out float scale, out _);
-			return scale > 0f ? scale : 1f;
+			_contentScaleMonitor = (nint)monitor;
+			_contentScale = scale > 0f ? scale : 1f;
+			return _contentScale;
 		}
 	}
+
+	private nint _contentScaleMonitor;
+	private float _contentScale;
 
 	/// <summary>
 	/// <see cref="ContentScale"/> in window coordinates rather than framebuffer pixels: the two are equal on Windows,
@@ -342,7 +351,14 @@ public sealed class HostWindow : IDisposable {
 
 			_window.DoUpdate();
 			if (!turn.Ended && !_window.IsClosing) {
-				_window.DoRender();
+				var framebuffer = _window.FramebufferSize;
+				if (framebuffer.X <= 0 || framebuffer.Y <= 0) {
+					// Minimized: keep the turn ticking, and wait a frame rather than spinning the loop
+					// with nothing to present.
+					Thread.Sleep(16);
+				} else {
+					_window.DoRender();
+				}
 			}
 		}
 
@@ -594,12 +610,14 @@ public sealed class HostWindow : IDisposable {
 	}
 
 	private void OnResize(Vector2D<int> size) {
+		_contentScale = 0f;
 		if (!FullScreen && Shape() is (false, false) && size.X > 0 && size.Y > 0) {
 			_restoredSize = size;
 		}
 	}
 
 	private void OnMove(Vector2D<int> position) {
+		_contentScale = 0f;
 		if (!FullScreen && Shape() is (false, false)) {
 			_restoredPosition = position;
 		}

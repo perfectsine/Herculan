@@ -31,10 +31,9 @@ namespace Herculan.Es2.Render;
 /// </summary>
 public static class TerrainMeshBuilder {
 	/// <summary>
-	/// Builds the whole zone as a single mesh. A retail 128x128 zone comes to about 32k triangles,
-	/// which is small enough that chunking, culling and LOD are all premature — the original's own
-	/// LOD parameter (<see cref="HeightGrid.DetailLod"/>) is carried on the grid for whenever they
-	/// stop being premature.
+	/// Builds the whole zone as a single mesh. A retail 128x128 zone comes to about 32k triangles.
+	/// The draw submits only the cells inside the view's visible-region bounds
+	/// (<see cref="TerrainVisibleRegion"/>), through an index list on the uploaded mesh.
 	///
 	/// <para>With a texture bank, each cell gets the atlas rect its material selects; any
 	/// cell whose material or frame does not resolve keeps the untextured ramp colour, which is why
@@ -114,8 +113,8 @@ public static class TerrainMeshBuilder {
 		return (minCellY * quadsX * VerticesPerCell, (maxCellY - minCellY + 1) * quadsX * VerticesPerCell);
 	}
 
-	// Two triangles a cell, in row-major cell order, so a cell's vertices are found from its coordinates.
-	private const int VerticesPerCell = 6;
+	/// <summary>Two triangles a cell, in row-major cell order, so a cell's vertices are found from its coordinates.</summary>
+	public const int VerticesPerCell = 6;
 
 	private static Vector3 Corner(HeightGrid grid, int cellX, int cellY) =>
 		WorldScale.ToRender(

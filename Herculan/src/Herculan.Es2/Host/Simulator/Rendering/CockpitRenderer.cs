@@ -29,6 +29,7 @@ sealed class CockpitRenderer : IDisposable {
 	private readonly CanopyPanelPainter _canopy;
 	private readonly HeadsDownPainter _headsDown;
 	private readonly ScreenChromePainter _screenChrome;
+	private readonly CockpitWorldTarget _worldTarget;
 
 	public CockpitRenderer(GL gl, CockpitArt? art, CockpitView view, CockpitDisplays displays,
 			CockpitTextures textures, WorldPassRenderer passes) {
@@ -37,6 +38,7 @@ sealed class CockpitRenderer : IDisposable {
 		_displays = displays;
 		_textures = textures;
 		_passes = passes;
+		_worldTarget = new CockpitWorldTarget(gl);
 		_overlay = new Overlay2DRenderer(gl);
 		_canopy = new CanopyPanelPainter(_overlay);
 		_headsDown = new HeadsDownPainter(_overlay);
@@ -96,11 +98,9 @@ sealed class CockpitRenderer : IDisposable {
 		//
 		// Every panel's world goes down before any panel's art, so the target box can go between them: under the
 		// widescreen aspect ratio it is drawn across the window's width rather than cut at the center panel's edges, and the
-		// side panels' art then covers it as the center panel's does. Each pass is scissored to its own panel and
-		// the art writes no depth, so the order changes nothing else.
-		DrawWorld(layout.Left, CockpitViewGeometry.MirroredGlanceViewIndex, mirrorHorizontally: true);
-		DrawWorld(layout.Center, CockpitViewGeometry.ForwardViewIndex, mirrorHorizontally: false);
-		DrawWorld(layout.Right, CockpitViewGeometry.GlanceViewIndex, mirrorHorizontally: false);
+		// side panels' art then covers it as the center panel's does. The three panels share one camera and one
+		// viewport, so the world is drawn once into an offscreen target and copied into each panel's .VUE hole.
+		DrawSharedWorld(gl, layout, cockpitCamera, world, totalWidth, totalHeight);
 
 		bool boxToWindowEdges = TweakSettingDefinitions.Widescreen;
 		if (boxToWindowEdges && _textures.HudSprites != null) {
@@ -112,22 +112,6 @@ sealed class CockpitRenderer : IDisposable {
 		DrawArt(layout.Left, _textures.Side!, mirrorHorizontally: true, hud: null);
 		DrawArt(layout.Center, _textures.Front!, mirrorHorizontally: false, hud: _art);
 		DrawArt(layout.Right, _textures.Side!, mirrorHorizontally: false, hud: null);
-
-		void DrawWorld(CockpitScreenLayout.PlacedSurface surface, int viewIndex, bool mirrorHorizontally) {
-			// The view's .VUE 3D rect, as a scissor around the whole 3D pass — the outer bound DBSIM's
-			// rasterizer clips to, which the canopy's alpha cutout does not express on its own. See
-			// CockpitViewGeometry.WorldViewport. The sky is inside the scissor because it is part of the
-			// 3D view; the canopy below it must not be, so the test goes off again before the overlay.
-			// The scissor is also what confines this pass to its own panel of the shared viewport.
-			ApplyWorldViewportScissor(gl, surface, viewIndex, mirrorHorizontally);
-
-			// The skeleton goes in before the canopy goes over it, so it is clipped by the viewport hole
-			// like the rest of the world. Mostly of use with the machine's own model hidden, but it costs
-			// one draw call.
-			_passes.Draw(cockpitCamera, world.X, world.Y, world.Width, world.Height);
-
-			gl.Disable(EnableCap.ScissorTest);
-		}
 
 		void DrawArt(CockpitScreenLayout.PlacedSurface surface, GpuTexture texture, bool mirrorHorizontally,
 				CockpitArt? hud) {
@@ -231,6 +215,38 @@ sealed class CockpitRenderer : IDisposable {
 		gl.Disable(EnableCap.ScissorTest);
 	}
 
+	// Draws the shared cockpit world once into an offscreen target, then copies each panel's .VUE hole
+	// onto the current framebuffer. The three panels share one camera and one viewport, so one pass is
+	// the same picture three scissored passes would have painted.
+	private void DrawSharedWorld(GL gl, CockpitScreenLayout layout, Camera cockpitCamera,
+			CockpitScreenLayout.Viewport world, int totalWidth, int totalHeight) {
+		gl.GetInteger(GetPName.DrawFramebufferBinding, out int destination);
+		_worldTarget.Bind(totalWidth, totalHeight);
+
+		// The skeleton goes in before the canopy goes over it, so it is clipped by the viewport hole
+		// like the rest of the world. Mostly of use with the machine's own model hidden, but it costs
+		// one draw call.
+		_passes.Draw(cockpitCamera, world.X, world.Y, world.Width, world.Height);
+
+		gl.BindFramebuffer(FramebufferTarget.Framebuffer, (uint)destination);
+		gl.Enable(EnableCap.ScissorTest);
+		BlitPanelHole(gl, (uint)destination, layout.Left, CockpitViewGeometry.MirroredGlanceViewIndex, mirrorHorizontally: true);
+		BlitPanelHole(gl, (uint)destination, layout.Center, CockpitViewGeometry.ForwardViewIndex, mirrorHorizontally: false);
+		BlitPanelHole(gl, (uint)destination, layout.Right, CockpitViewGeometry.GlanceViewIndex, mirrorHorizontally: false);
+		gl.Disable(EnableCap.ScissorTest);
+	}
+
+	private void BlitPanelHole(GL gl, uint destination, CockpitScreenLayout.PlacedSurface surface, int viewIndex,
+			bool mirrorHorizontally) {
+		var hole = WorldViewportScissor(surface, viewIndex, mirrorHorizontally);
+		if (hole.Width <= 0 || hole.Height <= 0) {
+			return;
+		}
+
+		gl.Scissor(hole.X, hole.Y, (uint)hole.Width, (uint)hole.Height);
+		_worldTarget.BlitRect(destination, hole.X, hole.Y, hole.Width, hole.Height);
+	}
+
 	// Confines the 3D pass for one panel to that view's .VUE viewport rect, or to the panel itself when
 	// there is no rect to use. Either way the scissor is left on, and the caller turns it off once it has
 	// finished drawing the world: every panel's pass renders the same shared viewport, so an unscissored
@@ -248,13 +264,18 @@ sealed class CockpitRenderer : IDisposable {
 	private void ApplyWorldViewportScissor(GL gl, CockpitScreenLayout.PlacedSurface surface, int viewIndex,
 			bool mirrorHorizontally, bool reachWindowEdges = false) {
 		gl.Enable(EnableCap.ScissorTest);
+		var hole = WorldViewportScissor(surface, viewIndex, mirrorHorizontally, reachWindowEdges);
+		gl.Scissor(hole.X, hole.Y, (uint)hole.Width, (uint)hole.Height);
+	}
 
+	// The window rectangle a panel's 3D pass is confined to: the view's .VUE rect carried through the
+	// art-to-window fit, or the panel itself when there is no rect to use.
+	private (int X, int Y, int Width, int Height) WorldViewportScissor(CockpitScreenLayout.PlacedSurface surface,
+			int viewIndex, bool mirrorHorizontally, bool reachWindowEdges = false) {
 		if (_view.ViewGeometry?.WorldViewport(viewIndex) is not { } rect) {
 			var viewport = surface.Viewport;
 			int panelX = Math.Max(viewport.X, 0);
-			gl.Scissor(panelX, viewport.Y,
-				(uint)Math.Max(viewport.X + viewport.Width - panelX, 0), (uint)viewport.Height);
-			return;
+			return (panelX, viewport.Y, Math.Max(viewport.X + viewport.Width - panelX, 0), viewport.Height);
 		}
 
 		// Art pixels to window pixels, through the same fit the canopy quad is drawn with. The rect is
@@ -288,8 +309,7 @@ sealed class CockpitRenderer : IDisposable {
 		int y = (int)MathF.Floor(surface.WindowHeight - windowY1);
 		int width = Math.Max(Math.Min((int)MathF.Ceiling(windowX1), panel.X + panel.Width) - x, 0);
 		int height = Math.Max((int)MathF.Ceiling(surface.WindowHeight - windowY0) - y, 0);
-
-		gl.Scissor(x, y, (uint)width, (uint)height);
+		return (x, y, width, height);
 	}
 
 	// Where the view axis lands in a world viewport, as a fraction of it — the herc's own .VUE projection
@@ -329,5 +349,8 @@ sealed class CockpitRenderer : IDisposable {
 		FarPlane = source.FarPlane,
 	};
 
-	public void Dispose() => _overlay.Dispose();
+	public void Dispose() {
+		_worldTarget.Dispose();
+		_overlay.Dispose();
+	}
 }

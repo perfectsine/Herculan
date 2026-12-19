@@ -7,6 +7,8 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Herculan.Es2.Host.Editor</RootNamespace>
     <AssemblyName>Herculan.Es2.Host.Editor</AssemblyName>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>

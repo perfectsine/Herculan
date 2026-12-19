@@ -20,6 +20,8 @@ public sealed class BspDrawGroup {
 	private readonly Func<int, Matrix4x4> _frameToWorld;
 	private readonly Dictionary<int, Vector3> _eyes = new();
 	private Vector3 _eyeWorld;
+	private bool _atRest;
+	private Matrix4x4 _restObjectToWorld;
 
 	/// <param name="tree">The part's tree.</param>
 	/// <param name="frameToWorld">
@@ -56,15 +58,27 @@ public sealed class BspDrawGroup {
 	/// <param name="parent">The group this one hangs from, if any.</param>
 	/// <param name="parentLeaf">The child of the parent this group attaches to; -1 for none.</param>
 	public static BspDrawGroup AtRest(BspTree tree, Func<Matrix4x4> objectToWorld,
-			BspDrawGroup? parent = null, int parentLeaf = -1) =>
-		new(tree, frame => Matrix4x4.CreateTranslation(tree.RestOffset(frame)) * objectToWorld(),
-			parent, parentLeaf);
+			BspDrawGroup? parent = null, int parentLeaf = -1) {
+		var group = new BspDrawGroup(tree, _ => default, parent, parentLeaf);
+		group.PlaceAtRest(objectToWorld(), parent, parentLeaf);
+		return group;
+	}
+
+	/// <summary>
+	/// Places a rest-pose group again, for a pool that reuses the instance from frame to frame.
+	/// </summary>
+	public void PlaceAtRest(in Matrix4x4 objectToWorld, BspDrawGroup? parent, int parentLeaf) {
+		_atRest = true;
+		_restObjectToWorld = objectToWorld;
+		Parent = parent;
+		ParentLeaf = parentLeaf;
+	}
 
 	public BspTree Tree { get; }
 
-	public BspDrawGroup? Parent { get; }
+	public BspDrawGroup? Parent { get; private set; }
 
-	public int ParentLeaf { get; }
+	public int ParentLeaf { get; private set; }
 
 	// What the renderer collects into the group over one pass. Kept on the group so a pass allocates
 	// nothing: BeginPass clears them the first time the pass touches the group.
@@ -91,7 +105,9 @@ public sealed class BspDrawGroup {
 	internal Matrix4x4?[] LightRetarget { get; }
 
 	/// <summary>A frame's own space to render world space — the constructor's <c>frameToWorld</c>.</summary>
-	internal Matrix4x4 FrameToWorld(int frame) => _frameToWorld(frame);
+	internal Matrix4x4 FrameToWorld(int frame) => _atRest
+		? Matrix4x4.CreateTranslation(Tree.RestOffset(frame)) * _restObjectToWorld
+		: _frameToWorld(frame);
 
 	/// <summary><see cref="EyeIn"/>, made a delegate once rather than on every walk.</summary>
 	internal Func<int, Vector3> EyeInFrame { get; }

@@ -187,7 +187,9 @@ public sealed class EngineWindow : IDisposable {
 			deltaSeconds = DebuggerMaximumDeltaSeconds;
 		}
 
+		long started = System.Diagnostics.Stopwatch.GetTimestamp();
 		Update?.Invoke(deltaSeconds);
+		FpsOverlay.NoteUpdate(started);
 	}
 
 	/// <summary>
@@ -198,7 +200,11 @@ public sealed class EngineWindow : IDisposable {
 	/// </summary>
 	private const double DebuggerMaximumDeltaSeconds = 0.25;
 
-	internal void RaiseRender(double deltaSeconds, GL gl) => Render?.Invoke(deltaSeconds, gl);
+	internal void RaiseRender(double deltaSeconds, GL gl) {
+		long started = System.Diagnostics.Stopwatch.GetTimestamp();
+		Render?.Invoke(deltaSeconds, gl);
+		FpsOverlay.NoteRender(started);
+	}
 
 	internal void RaiseFocusChanged(bool focused) => FocusChanged?.Invoke(focused);
 

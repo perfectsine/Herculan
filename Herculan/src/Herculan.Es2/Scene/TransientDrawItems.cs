@@ -20,6 +20,13 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 
 	// And the BSP groups it makes for that shape's parts.
 	private readonly Dictionary<BspTree, BspDrawGroup> _bspGroups = new();
+	private readonly Dictionary<BspTree, Stack<BspDrawGroup>> _freeBsp = new();
+	private readonly List<BspDrawGroup> _usedBsp = new();
+	private readonly List<SceneItem> _itemPool = new();
+	private int _itemUsed;
+	private readonly List<SceneItem> _shapePool = new();
+	private int _shapeUsed;
+	private readonly List<SceneItem> _allItems = new();
 
 	private Camera? _camera;
 	private int _focalPixels;
@@ -66,7 +73,7 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 	/// Every transient item. Shots in flight ride on the end of both kept lists: they are never the player's own
 	/// machine, so nothing hides them.
 	/// </summary>
-	public IEnumerable<SceneItem> Items => Projectiles.Concat(Weapons).Concat(Debris).Concat(DropPods);
+	public IReadOnlyList<SceneItem> Items => _allItems;
 
 	/// <summary>This frame's items, for the camera about to draw them.</summary>
 	public void Refresh(Camera camera, int focalPixels, SimulatorPreferences preferences) {
@@ -75,6 +82,7 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 		_preferences = preferences;
 		_camera = camera;
 		_focalPixels = focalPixels;
+		Recycle();
 		RefreshProjectileItems();
 		RefreshBeamSpans();
 		RefreshDebrisItems(preferences);
@@ -82,6 +90,7 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 		RefreshGroundShapeItems(camera);
 		RefreshWeaponItems(preferences);
 		RefreshSpriteBatches();
+		CollectItems();
 	}
 
 	/// <summary>
@@ -100,7 +109,9 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 		_frameGroundShapes.Clear();
 		_frameGroundShapes.AddRange(world.GroundLayer.Shapes);
 		RefreshDetailItems(camera, focalPixels);
+		_shapeUsed = 0;
 		RefreshGroundShapeItems(camera);
+		CollectItems();
 	}
 
 	/// <summary>The frame camera's items again, after a <see cref="RefreshForView"/>.</summary>
@@ -112,6 +123,55 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 		var shapes = world.GroundLayer.Shapes;
 		shapes.Clear();
 		shapes.AddRange(_frameGroundShapes);
+		CollectItems();
+	}
+
+	private void Recycle() {
+		RecycleDetail();
+		_shapeUsed = 0;
+	}
+
+	private void CollectItems() {
+		_allItems.Clear();
+		_allItems.AddRange(Projectiles);
+		_allItems.AddRange(Weapons);
+		_allItems.AddRange(Debris);
+		_allItems.AddRange(DropPods);
+	}
+
+	private SceneItem RentItem(GpuMesh mesh, Matrix4x4 transform, uint? texture, bool fullbright = false) {
+		if (_itemUsed == _itemPool.Count) {
+			_itemPool.Add(new SceneItem(mesh, transform, texture, fullbright));
+		}
+
+		var item = _itemPool[_itemUsed++];
+		item.Reset(mesh, transform, texture, fullbright);
+		return item;
+	}
+
+	private SceneItem RentShape(GpuMesh mesh, Matrix4x4 transform, uint? texture) {
+		if (_shapeUsed == _shapePool.Count) {
+			_shapePool.Add(new SceneItem(mesh, transform, texture, fullbright: true));
+		}
+
+		var item = _shapePool[_shapeUsed++];
+		item.Reset(mesh, transform, texture, fullbright: true);
+		item.CellQuantisedFog = true;
+		return item;
+	}
+
+	private BspDrawGroup RentBsp(BspTree tree, in Matrix4x4 transform, BspDrawGroup? parent, int parentLeaf) {
+		BspDrawGroup group;
+		if (_freeBsp.TryGetValue(tree, out var free) && free.Count > 0) {
+			group = free.Pop();
+			group.PlaceAtRest(transform, parent, parentLeaf);
+		} else {
+			var world = transform;
+			group = BspDrawGroup.AtRest(tree, () => world, parent, parentLeaf);
+		}
+
+		_usedBsp.Add(group);
+		return group;
 	}
 
 	// The items that carry a level of detail, for `camera`. Rebuilding them has no effect beyond the lists.
@@ -122,9 +182,26 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 
 		_camera = camera;
 		_focalPixels = focalPixels;
+		RecycleDetail();
 		RefreshProjectileItems();
 		RefreshDebrisItems(preferences);
 		RefreshWeaponItems(preferences);
+		RefreshDropPodItems();
+	}
+
+	// Detail items, drop pods and their BSP groups, rebuilt without touching the ground shapes
+	// RestoreFrameView puts back.
+	private void RecycleDetail() {
+		_itemUsed = 0;
+		foreach (var group in _usedBsp) {
+			if (!_freeBsp.TryGetValue(group.Tree, out var free)) {
+				_freeBsp[group.Tree] = free = new Stack<BspDrawGroup>();
+			}
+
+			free.Push(group);
+		}
+
+		_usedBsp.Clear();
 	}
 
 	// One transient shape's items for this frame -- a gun on its mount, a launcher round or a piece of
@@ -167,8 +244,7 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 			var item = make(pieces[i]);
 			if (model.Cells[i].Leaf is { } leaf) {
 				if (!_bspGroups.TryGetValue(leaf.Tree, out var group)) {
-					_bspGroups[leaf.Tree] = group = BspDrawGroup.AtRest(leaf.Tree, () => transform,
-						slot?.Group, slot?.Leaf ?? -1);
+					_bspGroups[leaf.Tree] = group = RentBsp(leaf.Tree, transform, slot?.Group, slot?.Leaf ?? -1);
 				}
 
 				item.BspGroup = group;
@@ -212,9 +288,9 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 				continue;
 			}
 
-			DropPods.Add(new SceneItem(mesh, WorldScale.ToRenderMatrix(pod.WorldTransform), uploads.TextureOf(model.Key)) {
-				Filing = filing.FrameEntry(pod, ObjectTypeTag.DropPod, pod.Position, scene.Models.DropPod?.ShapeRadius ?? 0),
-			});
+			var item = RentItem(mesh, WorldScale.ToRenderMatrix(pod.WorldTransform), uploads.TextureOf(model.Key));
+			item.Filing = filing.FrameEntry(pod, ObjectTypeTag.DropPod, pod.Position, scene.Models.DropPod?.ShapeRadius ?? 0);
+			DropPods.Add(item);
 		}
 	}
 
@@ -247,10 +323,7 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 				continue;
 			}
 
-			var item = new SceneItem(mesh, WorldScale.ToRenderMatrix(shape.WorldFrame), uploads.TextureOf(model.Key),
-				fullbright: true) {
-				CellQuantisedFog = true,
-			};
+			var item = RentShape(mesh, WorldScale.ToRenderMatrix(shape.WorldFrame), uploads.TextureOf(model.Key));
 			groundLayer.Shapes.Add(new GroundShapeDraw(item, submitted, shape.ShapeRadius));
 		}
 	}
@@ -276,7 +349,11 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 			var transform = WorldScale.ToRenderMatrix(piece.WorldTransform);
 			var entry = filing.FrameEntry(piece, ObjectTypeTag.Debris, piece.Position, model.ShapeRadius);
 			AddAtDetail(Debris, model, transform, piece.HercDetailBias ? hercBias : 0,
-				mesh => new SceneItem(mesh, transform, texture) { Filing = entry });
+				mesh => {
+					var item = RentItem(mesh, transform, texture);
+					item.Filing = entry;
+					return item;
+				});
 		}
 	}
 
@@ -316,9 +393,11 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 				// Lit as part of the machine it hangs off, which is how the original draws it: a mount's
 				// shape is composed into the mech's own render entry, so it takes that entry's selection.
 				AddAtDetail(Weapons, model, transform, bias,
-					mesh => new SceneItem(mesh, transform, texture) {
-						LightSubject = mech,
-						Filing = filing.ObjectEntry(mech),
+					mesh => {
+						var item = RentItem(mesh, transform, texture);
+						item.LightSubject = mech;
+						item.Filing = filing.ObjectEntry(mech);
+						return item;
 					}, world.HardpointSlot(mech, mount));
 			}
 		}
@@ -360,7 +439,11 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 			// Bias 0, because Bullet_Draw pushes none: a launcher round's detail parts are chosen by
 			// projected size alone, whatever either detail setting says.
 			AddAtDetail(Projectiles, model, transform, 0,
-				mesh => new SceneItem(mesh, transform, texture, fullbright: true) { Filing = entry });
+				mesh => {
+					var item = RentItem(mesh, transform, texture, fullbright: true);
+					item.Filing = entry;
+					return item;
+				});
 		}
 	}
 
