@@ -1,6 +1,7 @@
 using Herculan.Engine.Numerics;
 using Herculan.Engine;
 using Herculan.Es2.Render;
+using Herculan.Es2.Settings;
 
 namespace Herculan.Es2.Cockpit;
 
@@ -56,12 +57,16 @@ public enum HddOrder {
 /// <param name="OrderIndex">
 /// Index into group 40, the OBJECTIVE: line: the order the pilot is currently carrying out.
 /// </param>
+/// <param name="OrderCaption">
+/// Under <see cref="Settings.Es2TweakSettingDefinitions.ClearerSquadOrders"/>, the standing-order
+/// caption that replaces the group-40 word. Null keeps the retail line. This engine's own.
+/// </param>
 /// <remarks>
 /// A box showing a picture instead of these labels is not described here: what it draws comes from
 /// the comm box's own state machine, through <see cref="CockpitHudState.PilotVideos"/>.
 /// </remarks>
 public readonly record struct HddPilotSlot(bool Occupied, string Name, int ConditionIndex,
-	int OrderIndex);
+	int OrderIndex, string? OrderCaption = null);
 
 /// <summary>
 /// Everything the command display draws that comes from the simulation rather than from the herc's

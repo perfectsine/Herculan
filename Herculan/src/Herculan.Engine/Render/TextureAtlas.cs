@@ -33,15 +33,17 @@ public sealed class TextureAtlas {
 
 	private readonly AtlasRect?[] _frames;
 	private readonly (int Width, int Height)[] _frameSizes;
+	private readonly (int X, int Y, int Width, int Height)?[] _framePlacements;
 
 	private TextureAtlas(byte[] pixels, byte[] indexPixels, int width, int height, AtlasRect?[] frames,
-			(int Width, int Height)[] frameSizes) {
+			(int Width, int Height)[] frameSizes, (int X, int Y, int Width, int Height)?[] framePlacements) {
 		Pixels = pixels;
 		IndexPixels = indexPixels;
 		Width = width;
 		Height = height;
 		_frames = frames;
 		_frameSizes = frameSizes;
+		_framePlacements = framePlacements;
 	}
 
 	/// <summary>Tightly-packed RGBA8 pixels, top row first, <see cref="Width"/> * <see cref="Height"/> * 4 bytes.</summary>
@@ -102,8 +104,11 @@ public sealed class TextureAtlas {
 	/// <c>rampRow(shade)[index]</c>; see <see cref="PaletteRampTable"/>. Callers that blit a frame
 	/// unlit (the HUD sprite sheets, the billboard renderer) want the colour.
 	/// </param>
-	public GpuTexture Upload(GL gl, bool indexed = false) =>
-		new(gl, indexed ? IndexPixels : Pixels, Width, Height);
+	/// <param name="linear">
+	/// Sample with bilinear filtering. Enhanced terrain asks for it; every other atlas stays nearest.
+	/// </param>
+	public GpuTexture Upload(GL gl, bool indexed = false, bool linear = false) =>
+		new(gl, indexed ? IndexPixels : Pixels, Width, Height, linear);
 
 	/// <summary>How many frame slots the source DBA had — including any that failed to pack.</summary>
 	public int FrameCount => _frames.Length;
@@ -129,6 +134,119 @@ public sealed class TextureAtlas {
 	/// <param name="frameIndex">The frame's index.</param>
 	public (int Width, int Height) FrameSize(int frameIndex) =>
 		frameIndex >= 0 && frameIndex < _frameSizes.Length ? _frameSizes[frameIndex] : (0, 0);
+
+	/// <summary>
+	/// Where a frame sits in the atlas in texels, or null when that frame is out of range or was empty.
+	/// Enhanced terrain rebuilds a higher-resolution atlas on this same layout so the mesh UVs stay valid.
+	/// </summary>
+	/// <param name="frameIndex">The frame's index.</param>
+	public (int X, int Y, int Width, int Height)? FramePlacement(int frameIndex) =>
+		frameIndex >= 0 && frameIndex < _framePlacements.Length ? _framePlacements[frameIndex] : null;
+
+	/// <summary>
+	/// Packs RGB frames onto <paramref name="layout"/>'s placements, scaled by
+	/// <paramref name="scale"/>. Frame <c>i</c> of <paramref name="frames"/> must be
+	/// <c>layout.FrameSize(i) * scale</c>. The resulting UVs match <paramref name="layout"/>, so a
+	/// mesh built against the vanilla atlas can sample this one without a rebuild.
+	/// </summary>
+	/// <param name="layout">The atlas whose placements to follow.</param>
+	/// <param name="frames">One RGBA8 image per layout frame, or null for an empty slot.</param>
+	/// <param name="scale">How many enhanced texels stand for one vanilla texel. At least 1.</param>
+	public static TextureAtlas? BuildMatchingLayout(TextureAtlas layout, IReadOnlyList<byte[]?> frames, int scale) {
+		if (scale < 1 || frames.Count != layout.FrameCount) {
+			return null;
+		}
+
+		int width = layout.Width * scale;
+		int height = layout.Height * scale;
+		if (width <= 0 || height <= 0) {
+			return null;
+		}
+
+		var pixels = new byte[width * height * 4];
+		var indexPixels = new byte[pixels.Length];
+		var rects = new AtlasRect?[layout.FrameCount];
+		var sizes = new (int Width, int Height)[layout.FrameCount];
+		var placements = new (int X, int Y, int Width, int Height)?[layout.FrameCount];
+		int placed = 0;
+
+		for (int i = 0; i < layout.FrameCount; i++) {
+			if (layout.FramePlacement(i) is not { } slot || frames[i] is not { } rgba) {
+				continue;
+			}
+
+			int frameWidth = slot.Width * scale;
+			int frameHeight = slot.Height * scale;
+			if (rgba.Length < frameWidth * frameHeight * 4) {
+				return null;
+			}
+
+			int atX = slot.X * scale;
+			int atY = slot.Y * scale;
+			for (int row = 0; row < frameHeight; row++) {
+				Array.Copy(rgba, row * frameWidth * 4, pixels, ((atY + row) * width + atX) * 4, frameWidth * 4);
+			}
+
+			ExtrudePadding(pixels, width, height, atX, atY, frameWidth, frameHeight, scale);
+			sizes[i] = (frameWidth, frameHeight);
+			placements[i] = (atX, atY, frameWidth, frameHeight);
+			rects[i] = new AtlasRect(
+				atX / (float)width,
+				atY / (float)height,
+				(atX + frameWidth) / (float)width,
+				(atY + frameHeight) / (float)height);
+			placed++;
+		}
+
+		return placed > 0
+			? new TextureAtlas(pixels, indexPixels, width, height, rects, sizes, placements)
+			: null;
+	}
+
+	// Copies each frame's edge texels into the scaled padding, so bilinear sampling at a frame's
+	// rim reads the frame rather than the empty gap the packer left.
+	private static void ExtrudePadding(byte[] pixels, int atlasWidth, int atlasHeight,
+			int x, int y, int frameWidth, int frameHeight, int padding) {
+		for (int p = 1; p <= padding; p++) {
+			int left = x - p;
+			int right = x + frameWidth - 1 + p;
+			int top = y - p;
+			int bottom = y + frameHeight - 1 + p;
+
+			if (left >= 0) {
+				for (int row = 0; row < frameHeight; row++) {
+					CopyTexel(pixels, atlasWidth, x, y + row, left, y + row);
+				}
+			}
+
+			if (right < atlasWidth) {
+				for (int row = 0; row < frameHeight; row++) {
+					CopyTexel(pixels, atlasWidth, x + frameWidth - 1, y + row, right, y + row);
+				}
+			}
+
+			if (top >= 0) {
+				for (int col = 0; col < frameWidth; col++) {
+					CopyTexel(pixels, atlasWidth, x + col, y, x + col, top);
+				}
+			}
+
+			if (bottom < atlasHeight) {
+				for (int col = 0; col < frameWidth; col++) {
+					CopyTexel(pixels, atlasWidth, x + col, y + frameHeight - 1, x + col, bottom);
+				}
+			}
+		}
+	}
+
+	private static void CopyTexel(byte[] pixels, int atlasWidth, int fromX, int fromY, int toX, int toY) {
+		int from = (fromY * atlasWidth + fromX) * 4;
+		int to = (toY * atlasWidth + toX) * 4;
+		pixels[to] = pixels[from];
+		pixels[to + 1] = pixels[from + 1];
+		pixels[to + 2] = pixels[from + 2];
+		pixels[to + 3] = pixels[from + 3];
+	}
 
 	/// <summary>
 	/// Decodes and packs a bank. Returns null when the bank holds no usable frames.
@@ -239,6 +357,7 @@ public sealed class TextureAtlas {
 		var indexPixels = new byte[width * height * 4];
 		var frames = new AtlasRect?[decoded.Length];
 		var sizes = new (int Width, int Height)[decoded.Length];
+		var framePlacements = new (int X, int Y, int Width, int Height)?[decoded.Length];
 
 		for (int i = 0; i < decoded.Length; i++) {
 			if (decoded[i] is not { } frame || !placements[i].Placed) {
@@ -259,6 +378,7 @@ public sealed class TextureAtlas {
 					frame.Width * 4);
 			}
 
+			framePlacements[i] = (at.X, at.Y, frame.Width, frame.Height);
 			frames[i] = new AtlasRect(
 				at.X / (float)width,
 				at.Y / (float)height,
@@ -266,7 +386,7 @@ public sealed class TextureAtlas {
 				(at.Y + frame.Height) / (float)height);
 		}
 
-		return new TextureAtlas(pixels, indexPixels, width, height, frames, sizes);
+		return new TextureAtlas(pixels, indexPixels, width, height, frames, sizes, framePlacements);
 	}
 
 	/// <summary>

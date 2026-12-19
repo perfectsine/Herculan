@@ -1,3 +1,5 @@
+using Herculan.Engine.Settings;
+using Herculan.Es2.Settings;
 using Herculan.Es2.Sim.Ai;
 using Herculan.Es2.Sim;
 
@@ -10,10 +12,20 @@ namespace Herculan.Es2.Cockpit;
 /// <param name="SelectedRow">The display's own row — <c>display+0xb1</c>.</param>
 /// <param name="Verbs">Each row's resolved <c>STRINGS0.STR</c> group 0 index.</param>
 /// <param name="Available">Each row's availability bit, clear meaning the row draws in <c>CPOFF</c>.</param>
+/// <param name="ShowRecipients">
+/// Whether each row is marked ALL or ONE. Set under
+/// <see cref="Es2TweakSettingDefinitions.ClearerSquadOrders"/>; this engine's own.
+/// </param>
+/// <param name="WholeSquad">
+/// Each row's live recipient: true when FLASH COMM will tell the whole squad, false when it stops
+/// at one machine. Follows <see cref="SquadOrders.BroadcastsToWholeSquad"/>.
+/// </param>
 public readonly record struct MfdFlashCommState(
 	int SelectedRow,
 	IReadOnlyList<int> Verbs,
-	IReadOnlyList<bool> Available) {
+	IReadOnlyList<bool> Available,
+	bool ShowRecipients = false,
+	IReadOnlyList<bool>? WholeSquad = null) {
 
 	/// <summary>The page as it looks before anything has been selected — row 0, all six available.</summary>
 	public static MfdFlashCommState Default { get; } = new(0,
@@ -27,6 +39,11 @@ public readonly record struct MfdFlashCommState(
 	/// <summary>Whether a row can be taken. A row outside the snapshot is not.</summary>
 	/// <param name="row">The row.</param>
 	public bool CanTake(int row) => Available is { } available && row >= 0 && row < available.Count && available[row];
+
+	/// <summary>Whether a row goes to the whole squad. A row outside the snapshot does not.</summary>
+	/// <param name="row">The row.</param>
+	public bool GoesToWholeSquad(int row) =>
+		WholeSquad is { } whole && row >= 0 && row < whole.Count && whole[row];
 }
 
 /// <summary>
@@ -191,12 +208,16 @@ public sealed class MfdFlashCommScreen {
 	public MfdFlashCommState Snapshot() {
 		var verbs = new int[RowCount];
 		var available = new bool[RowCount];
+		var wholeSquad = new bool[RowCount];
+		bool clearer = TweakSettings.Current.GetSettingValue(Es2TweakSettingDefinitions.ClearerSquadOrders);
+		bool joinFight = TweakSettings.Current.GetSettingValue(Es2TweakSettingDefinitions.SquadmatesJoinFight);
 		for (int i = 0; i < RowCount; i++) {
 			verbs[i] = VerbOf(i);
 			available[i] = Available(i);
+			wholeSquad[i] = SquadOrders.BroadcastsToWholeSquad((SquadCommand)verbs[i], joinFight);
 		}
 
-		return new MfdFlashCommState(SelectedRow, verbs, available);
+		return new MfdFlashCommState(SelectedRow, verbs, available, clearer, wholeSquad);
 	}
 
 	/// <summary>

@@ -120,6 +120,13 @@ public static class TweakSettingDefinitions {
 	/// 119/81. Each game's shield display reads it through <see cref="Content.ShieldBalanceReadout.Of(int)"/>.
 	/// </summary>
 	public static readonly TweakSettingDefinition<bool> RoundShieldBalance = new("tweak.show_even_shield_balance", TweakCategory.Cosmetic, defaultValue: false, recommendedValue: true);
+
+	/// <summary>
+	/// A frames-per-second readout in a corner of the window, in the front end and in a mission. Retail has none.
+	/// Each host draws it through <see cref="Platform.FpsOverlay"/> when this is on. This engine's own overlay, not a
+	/// retail display.
+	/// </summary>
+	public static readonly TweakSettingDefinition<bool> ShowFps = new("tweak.show_fps", TweakCategory.Cosmetic, defaultValue: false, recommendedValue: false);
 	#endregion
 
 	#region FUNCTIONAL
@@ -149,6 +156,6 @@ public static class TweakSettingDefinitions {
 
 	/// <summary>Every core tweak setting, listed before a game's own in the Tweaks menu.</summary>
 	public static readonly IReadOnlyList<TweakSettingDefinition<bool>> All = new[] {
-		RoundShieldBalance, SmootherTurretMovement, FasterKeyboardAiming, MouseOutsideView,
+		RoundShieldBalance, ShowFps, SmootherTurretMovement, FasterKeyboardAiming, MouseOutsideView,
 	};
 }

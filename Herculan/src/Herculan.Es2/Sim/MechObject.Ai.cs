@@ -323,14 +323,16 @@ public partial class MechObject {
 	/// <para><b>It reads its own damage, not the target's</b>, and that is reproduced: the original
 	/// passes <c>this+0x206</c> to <c>Component_ReadDamagePercent</c> at <c>0041cec9</c> while
 	/// walking the target's occupancy array. So a machine works at whichever of <i>its own</i>
-	/// components is worst hurt, constrained to slots the target still has.</para>
+	/// components is worst hurt, constrained to slots the target still has. Under
+	/// <see cref="Settings.Es2TweakSettingDefinitions.FixAiBugs"/> it reads the target's damage and
+	/// mount count instead. That correction is this engine's own.</para>
 	///
 	/// <para><b>A Targeting Pod forces the systems band</b> while its own cached damage is at or under
 	/// <see cref="TargetingPodLock.AiSystemsBandLimit"/>, whatever the roll said — so a Cybrid
 	/// carrying one goes for the internals rather than the armour. It is the only use an AI machine
 	/// has for the pod: the three drivers that make it a <c>[Tab]</c> lock are all player-side.</para>
 	/// </summary>
-	private void SelectAimComponent(SimWorld world) {
+	internal void SelectAimComponent(SimWorld world) {
 		if (Target is not { } target) {
 			AimComponent = NoAimComponent;
 			return;
@@ -350,9 +352,13 @@ public partial class MechObject {
 			last = WeaponMounts.FirstMountComponent;
 		} else if (roll < MountBandRoll) {
 			// The mount count is this machine's own, not the target's -- the same "reads itself"
-			// slip as the damage below, and from the same register.
+			// slip as the damage below, and from the same register. Under Fix known AI bugs the
+			// target's own mount count is used instead.
 			first = WeaponMounts.FirstMountComponent;
-			last = WeaponMounts.FirstMountComponent + Weapons.Slots.Count;
+			int mounts = FixAiBugs && target is MechObject targetMech
+				? targetMech.Weapons.Slots.Count
+				: Weapons.Slots.Count;
+			last = WeaponMounts.FirstMountComponent + mounts;
 		} else {
 			first = 0;
 			last = FirstSystemComponent;
@@ -360,13 +366,14 @@ public partial class MechObject {
 
 		short best = NoAimComponent;
 		int bestReading = 0;
+		var scored = FixAiBugs && target is MechObject { Damage: { } aimed } ? aimed : Damage;
 
 		for (int i = first; i < last; i++) {
 			if (target is MechObject { Damage: { } targetDamage } && !targetDamage.IsActive(i)) {
 				continue;
 			}
 
-			int reading = (Damage?.DamagePercent(i) ?? 0) + world.Random.NextMasked(0x3f);
+			int reading = (scored?.DamagePercent(i) ?? 0) + world.Random.NextMasked(0x3f);
 			if (reading > bestReading) {
 				bestReading = reading;
 				best = (short)i;
@@ -607,15 +614,19 @@ public partial class MechObject {
 	/// <c>rand % 1000</c> was plainly meant — <c>AND AX,0x3e8</c> at <c>0041cadd</c> and
 	/// <c>0041caf8</c>. Masking against <c>0x3e8</c> can only produce the values that are subsets of
 	/// its bits, so the jitter spans 0-1000 but lands on very few of the numbers in between. It is
-	/// transcribed rather than corrected.</para>
+	/// transcribed rather than corrected, unless
+	/// <see cref="Settings.Es2TweakSettingDefinitions.FixAiBugs"/> is on, which draws
+	/// <c>% 1000</c> instead. That correction is this engine's own.</para>
 	/// </summary>
 	public int CompareCombatRating(SimWorld world, SimObject candidate) {
 		if (candidate is not MechObject other) {
 			return 0;
 		}
 
-		int mine = world.Random.NextMasked(RatingJitterMask) + CombatRating;
-		int theirs = world.Random.NextMasked(RatingJitterMask) + other.CombatRating;
+		int jitterMine = FixAiBugs ? world.Random.NextBelow(RatingJitterBound) : world.Random.NextMasked(RatingJitterMask);
+		int jitterTheirs = FixAiBugs ? world.Random.NextBelow(RatingJitterBound) : world.Random.NextMasked(RatingJitterMask);
+		int mine = jitterMine + CombatRating;
+		int theirs = jitterTheirs + other.CombatRating;
 
 		int gap = System.Math.Abs(mine - theirs);
 		return gap < RatingParity ? 1 : theirs > mine ? 2 : 0;
@@ -836,6 +847,9 @@ public partial class MechObject {
 
 	/// <summary>The original's <c>AND AX,0x3e8</c>. See <see cref="CompareCombatRating"/>.</summary>
 	private const int RatingJitterMask = 1000;
+
+	/// <summary>The <c>% 1000</c> bound <see cref="CompareCombatRating"/> uses under the AI Tweak.</summary>
+	private const short RatingJitterBound = 1000;
 
 	/// <summary>How many of the twelve system readouts the rating penalises.</summary>
 	private const int RatingSystemCount = 10;

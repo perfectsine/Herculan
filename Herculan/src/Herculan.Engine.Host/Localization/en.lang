@@ -11,6 +11,8 @@ tweak.show_accurate_speed.display_name         Show accurate speed
 tweak.show_accurate_speed.description          Show the HERC's true movement speed on the HUD. Retail shows about twice the real speed while walking. Running readings are unchanged.
 tweak.show_even_shield_balance.display_name    Round shield balance readout
 tweak.show_even_shield_balance.description     Each press of [ or ] moves the shield balance numbers by exactly 20, so one press forward from the center reads 120/80. Retail rounds the front number down, and a press moves it slightly less than 20, so the same press reads 119/81.
+tweak.show_fps.display_name                    Show frames per second
+tweak.show_fps.description                     Draw a frames-per-second readout in the corner of the window, in the front end and in a mission. Retail has none.
 tweak.fix_nacelle_impact_position.display_name Fix nacelle impact effect position
 tweak.fix_nacelle_impact_position.description  Draw the impact effect for a hit on the Razor's right nacelle at the correct side, instead of always at the left nacelle.
 tweak.preserve_sound_position.display_name     Preserve sound position
@@ -41,6 +43,18 @@ tweak.change_pbw_beam_hue.display_name  Change PBW beam hue
 tweak.change_pbw_beam_hue.description   In retail, the PBW and PBW2 beams use the same texture as the Lasers, making them indistinguishable. This tweak adjusts the PBW/PBW2 hue for visual clarity, based on the colors used in Metaltech: Earthsiege.
 tweak.per_pixel_depth_sorting.display_name  Per-pixel depth sorting
 tweak.per_pixel_depth_sorting.description   Draw the 3D view with a depth test at every pixel, so wherever two things overlap, the nearer one shows. Retail paints the ground one patch at a time from far to near, and each object whole over everything painted before it, so an impact on a building shows whole in front of the building or not at all, never half inside it.
+tweak.enhanced_terrain.display_name  Enhanced terrain
+tweak.enhanced_terrain.description   Draw the ground from higher-resolution colour textures, filtered smoothly. Replacement pictures can be placed in ENHANCED\terrain under the install, one folder per theater bank. Without them the original ground is enlarged. The land's shape and the mission stay as they are.
+tweak.terrain_flora.display_name  Terrain flora
+tweak.terrain_flora.description   Scatter plants over open ground, matching the theater. Retail draws none. Pads, roads, steep faces and the ground around structures stay clear. Replacement cards can be placed in ENHANCED\flora under the install. The mission itself stays as it is.
+tweak.extended_terrain_distance.display_name  Extended terrain distance
+tweak.extended_terrain_distance.description   Draw and fog the ground half again as far as TERRAIN DISTANCE selects. Retail MAXIMUM reaches 14 cells; this raises that to 21. Takes effect on the next mission load.
+tweak.clearer_squad_orders.display_name  Clearer squad orders
+tweak.clearer_squad_orders.description   FLASH COMM marks each order as ALL or ONE, F7 names the selected squadmate on the message row, and each comm box shows the standing order. Retail does not say who will hear a FLASH COMM row, F7 does not name the recipient, and the OBJECTIVE line reports what the pilot is doing rather than what they were told.
+tweak.squadmates_join_fight.display_name  Squadmates join the fight
+tweak.squadmates_join_fight.description   Squadmates with no standing move or guard order join when you have a target in range or are under fire. ATTACK MY TARGET and HELP ME OUT go to the whole squad. HOLD YOUR FIRE and JOIN ON ME still call them off. Retail leaves them in formation until they are shot or given an order.
+tweak.fix_ai_bugs.display_name  Fix known AI bugs
+tweak.fix_ai_bugs.description   Correct the retail AI defects: aim at the target's damaged parts, score the shield a shot actually faces, use a full combat-rating jitter, scatter Cybrid aim both ways, treat wrecks as blocking line of sight, back off close obstacles, keep a travelling group on its route, load a later order's route, finish a follow order at standoff, ram only the intended target, and wake sleeping flyers when their orders advance.
 tweak.aspect_ratio.display_name  Aspect ratio
 tweak.aspect_ratio.description  The shape a mission is drawn at. Vanilla draws it at 4:3, with bars at the sides of a wider window; widescreen draws it at the window's own shape and shows more at the sides. Screens outside a mission are always 4:3.
 tweak.aspect_ratio.vanilla  Vanilla (4:3)

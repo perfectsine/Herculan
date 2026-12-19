@@ -1,4 +1,5 @@
 using Herculan.Engine.Gl;
+using Herculan.Es2.Render;
 using Silk.NET.OpenGL;
 
 namespace Herculan.Es2.Scene;
@@ -13,6 +14,8 @@ public sealed class SceneUploads : IDisposable {
 	public SceneUploads(GL gl, MissionScene scene) {
 		TerrainMesh = new GpuMesh(gl, scene.Models.TerrainMesh);
 		TerrainTexture = scene.Models.TerrainBank != null ? scene.Models.TerrainBank.Atlas.Upload(gl, indexed: true) : null;
+		EnhancedTerrainTexture = scene.Models.TerrainBank?.EnhancedAtlas?.Upload(gl, linear: true);
+		UploadFlora(gl, scene);
 
 		// Which models are actually going to be drawn a node at a time: one whose segments exist *and*
 		// whose object has an animation thread to pose them with. A shape that carries no ANAnimList has
@@ -67,6 +70,18 @@ public sealed class SceneUploads : IDisposable {
 	public GpuMesh TerrainMesh { get; }
 	public GpuTexture? TerrainTexture { get; }
 
+	/// <summary>
+	/// The enhanced-terrain RGB atlas, sampled linearly. Null when the theater bank had none.
+	/// See <see cref="Herculan.Es2.Render.EnhancedTerrain"/>.
+	/// </summary>
+	public GpuTexture? EnhancedTerrainTexture { get; }
+
+	/// <summary>The flora kit atlas, or null when the zone grew nothing.</summary>
+	public GpuTexture? FloraTexture { get; private set; }
+
+	/// <summary>One mesh per occupied flora cell, keyed by cell column and row.</summary>
+	public Dictionary<(int CellX, int CellY), GpuMesh> FloraMeshes { get; } = new();
+
 	/// <summary>Each model drawn whole, by key.</summary>
 	public Dictionary<string, GpuMesh> Meshes { get; } = new();
 
@@ -99,8 +114,25 @@ public sealed class SceneUploads : IDisposable {
 	public void Dispose() {
 		TerrainMesh.Dispose();
 		TerrainTexture?.Dispose();
+		EnhancedTerrainTexture?.Dispose();
+		FloraTexture?.Dispose();
+		foreach (var mesh in FloraMeshes.Values) {
+			mesh.Dispose();
+		}
+
 		foreach (var disposable in _disposables) {
 			disposable.Dispose();
+		}
+	}
+
+	private void UploadFlora(GL gl, MissionScene scene) {
+		if (scene.Flora.Batches.Count == 0) {
+			return;
+		}
+
+		FloraTexture = new GpuTexture(gl, scene.Flora.Atlas, scene.Flora.AtlasWidth, scene.Flora.AtlasHeight, linear: true);
+		foreach (var batch in scene.Flora.Batches) {
+			FloraMeshes[(batch.CellX, batch.CellY)] = new GpuMesh(gl, batch.Mesh);
 		}
 	}
 }

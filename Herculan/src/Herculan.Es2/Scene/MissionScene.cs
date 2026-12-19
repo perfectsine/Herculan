@@ -5,6 +5,7 @@ using Herculan.Engine.Numerics;
 using Herculan.Engine.Render;
 using Herculan.Engine.Settings;
 using Herculan.Es2.Content;
+using Herculan.Es2.Render;
 using Herculan.Es2.Settings;
 using Herculan.Es2.Sim.Ai;
 using Herculan.Es2.Sim;
@@ -99,6 +100,8 @@ public sealed class MissionScene {
 		if (playerObject?.Object is MechObject pilot) {
 			Targeting = new TargetSelection(world, pilot);
 		}
+
+		RebuildFlora(objects.Select(placed => placed.Object));
 	}
 
 	/// <summary>The mission this scene was built from.</summary>
@@ -148,6 +151,23 @@ public sealed class MissionScene {
 
 	/// <summary>How many placed objects have no model the engine can build yet.</summary>
 	public int UnmodelledCount => Objects.Count(o => o.Model == null);
+
+	/// <summary>
+	/// The plants scattered over this zone. HERCULAN's own cosmetic layer; retail draws none.
+	/// See <see cref="TerrainFlora"/>.
+	/// </summary>
+	public TerrainFloraField Flora { get; private set; } = null!;
+
+	/// <summary>
+	/// Scatters the theater's plants again from the current terrain, theater and keep-out objects.
+	/// The editor calls this after it paints pads and places objects, which <see cref="LoadWorld"/>
+	/// has not done yet.
+	/// </summary>
+	/// <param name="keepOut">Objects whose footprints stay clear.</param>
+	public void RebuildFlora(IEnumerable<SimObject> keepOut) {
+		Flora = TerrainFlora.Scatter(World.Terrain, Theater.Index / 2, Theater.TerrainBankName,
+			Mission.Header.ZoneIndex, TerrainFlora.KeepOutOf(keepOut), _content.InstallRoot);
+	}
 
 	/// <summary>
 	/// Loads a mission and everything it needs.
@@ -537,6 +557,7 @@ public sealed class MissionScene {
 		World.BeamTable = Beams;
 		World.Theater = theaterIndex;
 		_library = library;
+		RebuildFlora(objects.Select(placed => placed.Object));
 	}
 
 	/// <summary>

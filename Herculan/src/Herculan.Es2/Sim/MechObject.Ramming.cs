@@ -142,7 +142,18 @@ public sealed partial class MechObject {
 
 		PlaceLegsOnGround(world);
 
-		if (!CollisionTest(world) && !RunInto) {
+		bool blocked = CollisionTest(world);
+		if (FixAiBugs) {
+			// Detonate only on the intended target, and drop the run-into latch after reading it
+			// so a bump earlier in the mission cannot set the ram off. This engine's own.
+			bool contact = Target is { } quarry
+				&& (ReferenceEquals(CollisionPartner, quarry)
+					|| Position.ApproxDistanceTo(quarry.Position) < HitRadius + quarry.CollisionRadius);
+			RunInto = false;
+			if (!contact) {
+				return;
+			}
+		} else if (!blocked && !RunInto) {
 			return;
 		}
 

@@ -26,14 +26,22 @@ public sealed class TerrainTextureBank {
 	/// </summary>
 	private const float UvSpaceTexels = 256f;
 
-	private TerrainTextureBank(TextureAtlas atlas, TerrainMaterialTable materials, string bankName) {
+	private TerrainTextureBank(TextureAtlas atlas, TextureAtlas? enhancedAtlas, TerrainMaterialTable materials, string bankName) {
 		Atlas = atlas;
+		EnhancedAtlas = enhancedAtlas;
 		Materials = materials;
 		BankName = bankName;
 	}
 
 	/// <summary>The whole bank packed into one texture.</summary>
 	public TextureAtlas Atlas { get; }
+
+	/// <summary>
+	/// The higher-resolution RGB atlas the enhanced-terrain tweak draws, packed on
+	/// <see cref="Atlas"/>'s layout so the mesh UVs stay valid. Null when that atlas could not
+	/// be built. See <see cref="EnhancedTerrain"/>.
+	/// </summary>
+	public TextureAtlas? EnhancedAtlas { get; }
 
 	/// <summary>The shared material table cells index into.</summary>
 	public TerrainMaterialTable Materials { get; }
@@ -56,7 +64,12 @@ public sealed class TerrainTextureBank {
 		}
 
 		var atlas = TextureAtlas.Build(bank, palette);
-		return atlas != null ? new TerrainTextureBank(atlas, materials, theater.TerrainBankName) : null;
+		if (atlas == null) {
+			return null;
+		}
+
+		var enhanced = EnhancedTerrain.Build(content.InstallRoot, theater.TerrainBankName, atlas);
+		return new TerrainTextureBank(atlas, enhanced, materials, theater.TerrainBankName);
 	}
 
 	/// <summary>

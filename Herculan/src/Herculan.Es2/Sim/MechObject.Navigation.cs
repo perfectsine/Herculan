@@ -106,7 +106,11 @@ public partial class MechObject {
 		}
 
 		if (DriveToPoint(world, next)) {
-			group.AdvanceRouteCursor();
+			// Under Fix known AI bugs only the leader steps the shared cursor, so a travelling
+			// group no longer skips waypoints. This engine's own; retail has every member step it.
+			if (!FixAiBugs || ReferenceEquals(group.Leader, this)) {
+				group.AdvanceRouteCursor();
+			}
 		}
 	}
 
@@ -226,7 +230,7 @@ public partial class MechObject {
 	/// only the player's line of fire. <c>Mech_BehaviourRamThink</c> is the one caller that sets it,
 	/// which is why a rammer runs straight at its target instead of steering off it as an obstacle.
 	/// </param>
-	private void ObstacleAvoidance(SimWorld world, ref short turn, ref short desired,
+	internal void ObstacleAvoidance(SimWorld world, ref short turn, ref short desired,
 			bool ignoreObstacles) {
 		if ((Speed == 0 && desired == 0) || (desired < 0 && _backoffTimer == 0)) {
 			return;
@@ -329,7 +333,10 @@ public partial class MechObject {
 		int steer = (AvoidanceRange - closest) * gain / AvoidanceRange;
 		turn = (short)(turn + (leftIsCloser ? -steer : steer));
 
-		if (closest < (firingLine ? FiringLineStandoff : 0)) {
+		// Retail backs off only for the player's firing line; terrain and machines use a threshold
+		// of 0. Under Fix known AI bugs the same 3000-unit reverse arm applies to every close
+		// obstruction. This engine's own.
+		if (closest < (firingLine || FixAiBugs ? FiringLineStandoff : 0)) {
 			// Below zero only after the side bias above, which runs while the unstick timer does and
 			// LocomotionTick has already asked for reverse top speed; this repeats it.
 			desired = Type.MaxReverse;
@@ -373,7 +380,7 @@ public partial class MechObject {
 	/// <see cref="LineOfSight.BlockedByTerrain"/> is ground it <i>could</i>: the thin ray grazes a
 	/// rise the machine can simply crest.</para>
 	/// </summary>
-	private LineOfSight LineOfSightToTarget(SimWorld world) {
+	internal LineOfSight LineOfSightToTarget(SimWorld world) {
 		if (Target is not { } target) {
 			return LineOfSight.Clear;
 		}
@@ -390,11 +397,61 @@ public partial class MechObject {
 			return LineOfSight.BlockedByShape;
 		}
 
+		// Retail's ray tests the structure pool only, so a HERC wreck never skirts. Under Fix known
+		// AI bugs a destroyed machine on the line counts as a shape. This engine's own.
+		if (FixAiBugs && WreckOnLine(world, from, to, target)) {
+			return LineOfSight.BlockedByShape;
+		}
+
 		if (!world.Terrain.RayWalk(from, to, world.ThinRay, out _)) {
 			return LineOfSight.Clear;
 		}
 
 		return tooSteep ? LineOfSight.BlockedByShape : LineOfSight.BlockedByTerrain;
+	}
+
+	/// <summary>
+	/// Whether a destroyed HERC other than <paramref name="target"/> sits on the sight line.
+	/// Used only under <see cref="Settings.Es2TweakSettingDefinitions.FixAiBugs"/>.
+	/// </summary>
+	private bool WreckOnLine(SimWorld world, Vec3i from, Vec3i to, SimObject target) {
+		var objects = world.Objects;
+		for (int i = 0; i < objects.Count; i++) {
+			if (objects[i] is not MechObject wreck || ReferenceEquals(wreck, this)
+					|| ReferenceEquals(wreck, target) || !wreck.Destroyed || wreck.Removed) {
+				continue;
+			}
+
+			if (SegmentHitsSphere(from, to, wreck.Position, wreck.HitRadius)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/// <summary>Whether the segment from <paramref name="from"/> to <paramref name="to"/> meets the sphere.</summary>
+	private static bool SegmentHitsSphere(Vec3i from, Vec3i to, Vec3i centre, int radius) {
+		int dx = to.X - from.X;
+		int dy = to.Y - from.Y;
+		int dz = to.Z - from.Z;
+		long lengthSq = (long)dx * dx + (long)dy * dy + (long)dz * dz;
+		if (lengthSq == 0) {
+			return from.ApproxDistanceTo(centre) < radius;
+		}
+
+		long t = ((long)(centre.X - from.X) * dx + (long)(centre.Y - from.Y) * dy
+			+ (long)(centre.Z - from.Z) * dz);
+		if (t < 0) {
+			t = 0;
+		} else if (t > lengthSq) {
+			t = lengthSq;
+		}
+
+		int px = from.X + (int)(dx * t / lengthSq);
+		int py = from.Y + (int)(dy * t / lengthSq);
+		int pz = from.Z + (int)(dz * t / lengthSq);
+		return SimMath.FastMagnitude3D(px - centre.X, py - centre.Y, pz - centre.Z) < radius;
 	}
 
 	/// <summary>
@@ -421,6 +478,10 @@ public partial class MechObject {
 		short standing = SquadOrderVerb;
 		NavigationStep(world);
 		Target = null;
+
+		if (TryJoinPlayerFight(world)) {
+			return false;
+		}
 
 		if (Group is not { } group
 				|| (!FireAtWill && standing == SquadOrderNone && !ReferenceEquals(group.Leader, this))) {
@@ -580,6 +641,10 @@ public partial class MechObject {
 
 		Target = null;
 		SimObject? defence = null;
+
+		if (!holdsPost && TryJoinPlayerFight(world)) {
+			return false;
+		}
 
 		if ((holdsPost || FireAtWill) && SimClock.TimerCountDown(ref _navDecisionTimer) == 0) {
 			if (SquadOrderVerb == SquadOrderEngage && SquadOrderTarget != null) {

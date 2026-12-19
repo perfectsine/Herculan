@@ -3,7 +3,9 @@ using HercWorks.Core.Data.File.Dyn;
 using HercWorks.Core.Io.Transform.Common;
 using Herculan.Engine.Content;
 using Herculan.Engine.Numerics;
+using Herculan.Engine.Settings;
 using Herculan.Es2.Content;
+using Herculan.Es2.Settings;
 
 namespace Herculan.Es2.Terrain;
 
@@ -181,7 +183,8 @@ public static class TerrainZoneLoader {
 		// The one difference from the original is when: Terrain_SetupVisibleRegion re-reads the
 		// setting every frame, where this reads it once at load. Equivalent while nothing changes the
 		// setting mid-mission, which nothing in this engine does.
-		int detailLod = TerrainDetail.RadiusFor(detailLevel, cellSizeShift);
+		bool extended = TweakSettings.Current.GetSettingValue(Es2TweakSettingDefinitions.ExtendedTerrainDistance);
+		int detailLod = TerrainDetail.RadiusFor(detailLevel, cellSizeShift, extended);
 
 		int blockMask = (1 << (0x15 - materials[0].BlockShift - cellSizeShift)) - 1;
 		if (blockMask < 0) {

@@ -820,6 +820,10 @@ public sealed class EditorHost {
 		_saving.Draw(_window.View.Native?.Win32?.Hwnd ?? 0);
 		_newMission.Draw(_window.View.Native?.Win32?.Hwnd ?? 0);
 		_playInGame.Draw();
+		if (_imgui != null) {
+			FpsOverlay.Draw();
+		}
+
 		_imgui?.Render();
 		if (_window.Title != WindowTitle) {
 			_window.Title = WindowTitle;

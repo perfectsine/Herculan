@@ -1,4 +1,5 @@
 using Herculan.Engine.Numerics;
+using Herculan.Es2.Settings;
 
 namespace Herculan.Es2.Sim.Ai;
 
@@ -144,6 +145,18 @@ public static class SquadOrders {
 	/// orders that name a single target stop at the first acceptance</b>; the rest go round until
 	/// everyone has been told.</para>
 	/// </summary>
+	/// <summary>
+	/// Whether FLASH COMM sends <paramref name="verb"/> to every live squadmate. Retail stops
+	/// <see cref="SquadCommand.AttackMyTarget"/> and <see cref="SquadCommand.HelpMeOut"/> at the first
+	/// acceptance; every other verb already goes round the group. Under
+	/// <see cref="Settings.Es2TweakSettingDefinitions.SquadmatesJoinFight"/> those two go to the whole
+	/// squad as well. <b>This engine's own</b> when that Tweak is on.
+	/// </summary>
+	/// <param name="verb">The FLASH COMM verb.</param>
+	/// <param name="joinFight">Whether the squad-join Tweak is on.</param>
+	public static bool BroadcastsToWholeSquad(SquadCommand verb, bool joinFight) =>
+		joinFight || verb is not (SquadCommand.AttackMyTarget or SquadCommand.HelpMeOut);
+
 	/// <returns>Whether anyone took it.</returns>
 	public static bool Broadcast(SimWorld world, MissionGroup? group, SquadOrderMessage message) {
 		ArgumentNullException.ThrowIfNull(world);
@@ -200,7 +213,8 @@ public static class SquadOrders {
 
 			told[bestSlot] = true;
 
-			if (message.Verb is SquadCommand.AttackMyTarget or SquadCommand.HelpMeOut
+			if (!BroadcastsToWholeSquad(message.Verb,
+					world.Tweaks.GetSettingValue(Settings.Es2TweakSettingDefinitions.SquadmatesJoinFight))
 					&& reply == SquadOrderReply.Accepted) {
 				break;
 			}

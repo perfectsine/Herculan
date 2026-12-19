@@ -336,7 +336,9 @@ sealed class SimulatorHost : IDisposable {
 	private void OnLoad(GL gl, IInputContext input) {
 		_uploads = new SceneUploads(gl, _scene);
 		_filing = new DrawFiling(_scene);
-		_world = new WorldDrawItems(_scene, _uploads, _filing, TerrainTextureHandle());
+		_world = new WorldDrawItems(_scene, _uploads, _filing, TerrainTextureHandle(EnhancedTerrainActive()));
+		_world.Terrain.RgbTexture = EnhancedTerrainActive();
+		_world.ApplyFloraVisible();
 		_transient = new TransientDrawItems(_scene, _uploads, _filing, _world);
 		_passes = new WorldPassRenderer(gl, _scene, _view.Camera, _debugOptions, _world, _transient);
 		_imgui = new ScaledImGui(gl, _window, input, _session.ImGuiFontPath, _session.ImGuiItalicFontPath);
@@ -431,6 +433,7 @@ sealed class SimulatorHost : IDisposable {
 
 		_frame.Update(deltaSeconds);
 		ApplyTerrainTexture();
+		_world?.ApplyFloraVisible();
 		RefreshDrawItems();
 
 		_frame.Finish(deltaSeconds);
@@ -566,7 +569,9 @@ sealed class SimulatorHost : IDisposable {
 	// SimulatorFrame.ApplyLivePreferences): one byte and one nullable handle.
 	private void ApplyTerrainTexture() {
 		if (_world is not null) {
-			_world.Terrain.TextureHandle = TerrainTextureHandle();
+			bool enhanced = EnhancedTerrainActive();
+			_world.Terrain.TextureHandle = TerrainTextureHandle(enhanced);
+			_world.Terrain.RgbTexture = enhanced;
 		}
 	}
 
@@ -590,10 +595,17 @@ sealed class SimulatorHost : IDisposable {
 	// every vertex holds the untextured fill's palette index beside its atlas UV (see TerrainMeshBuilder),
 	// and the shader fills from it when no texture is bound. So the switch is the texture binding and nothing else, and it
 	// applies on the frame it is thrown, as the original's does.
-	private uint? TerrainTextureHandle() =>
+	private uint? TerrainTextureHandle(bool enhanced) =>
+		_preferences[Prefs.TerrainTextureOption] == 0
+			? null
+			: enhanced
+				? _uploads?.EnhancedTerrainTexture?.Handle
+				: _uploads?.TerrainTexture?.Handle;
+
+	private bool EnhancedTerrainActive() =>
 		_preferences[Prefs.TerrainTextureOption] != 0
-			? _uploads?.TerrainTexture?.Handle
-			: null;
+		&& _uploads?.EnhancedTerrainTexture != null
+		&& TweakSettings.Current.GetSettingValue(Es2TweakSettingDefinitions.EnhancedTerrain);
 
 	private void OnRender(GL gl) {
 		if (_passes == null || _cockpit == null || _textures == null || _flash == null || _scaledFrame == null) {
@@ -661,6 +673,10 @@ sealed class SimulatorHost : IDisposable {
 				_scene.PlayerObject?.Model?.Segments.Length ?? 0, _scene.World.Terrain),
 			window.Y);
 		_scripting?.Draw(_scene.World, window.Y);
+
+		if (_options.ScreenshotPath == null && _imgui != null) {
+			FpsOverlay.Draw();
+		}
 
 		_imgui?.Render();
 

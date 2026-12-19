@@ -311,7 +311,7 @@ public sealed class HeadsDownPainter {
 				PilotLine(box, 64, HddLayout.PilotCaptionFont,
 					strings?.Text(HddLayout.PilotCaptionGroup, 1));
 				PilotLine(box, 80, HddLayout.PilotNameFont,
-					strings?.Text(HddLayout.PilotOrderGroup, pilot.OrderIndex));
+					pilot.OrderCaption ?? strings?.Text(HddLayout.PilotOrderGroup, pilot.OrderIndex));
 
 				// The box's sixth label, bottom-left on colour id 15, which HddGauge_LoadPilotFrames (0044a7c0)
 				// builds and nothing ever fills, so retail never shows it. Under the tweak it carries the

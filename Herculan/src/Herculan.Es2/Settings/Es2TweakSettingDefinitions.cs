@@ -165,6 +165,32 @@ public static class Es2TweakSettingDefinitions {
 	/// <see cref="Render.WorldDrawPass"/>.
 	/// </summary>
 	public static readonly TweakSettingDefinition<bool> PerPixelDepthSorting = new("tweak.per_pixel_depth_sorting", TweakCategory.Cosmetic, defaultValue: false, recommendedValue: false);
+
+	/// <summary>
+	/// Draw the mission terrain from a higher-resolution RGB atlas, sampled with bilinear filtering
+	/// and lit from the baked shade byte. Off, the terrain is the original's 256-texel indexed
+	/// frames, point-sampled through the theater ramp. Replacement frames, when present, are read
+	/// from <c>ENHANCED\terrain\{bank}\{nn}.png</c> under the install; otherwise the original frames
+	/// are upscaled in memory. Heightmaps and the simulation stay as they are. See
+	/// <see cref="Render.EnhancedTerrain"/>.
+	/// </summary>
+	public static readonly TweakSettingDefinition<bool> EnhancedTerrain = new("tweak.enhanced_terrain", TweakCategory.Cosmetic, defaultValue: false, recommendedValue: false);
+
+	/// <summary>
+	/// Scatter theater plants over open ground. Earthsiege 2 draws no flora; this is HERCULAN's own
+	/// cosmetic layer. Placement is a hash of the zone and the cell, so the simulation is unchanged.
+	/// Pads, roads, steep faces and the ground around structures stay clear. Replacement cards, when
+	/// present, are read from <c>ENHANCED\flora\{bank}\{nn}.png</c> under the install. See
+	/// <see cref="Render.TerrainFlora"/>.
+	/// </summary>
+	public static readonly TweakSettingDefinition<bool> TerrainFlora = new("tweak.terrain_flora", TweakCategory.Cosmetic, defaultValue: false, recommendedValue: false);
+
+	/// <summary>
+	/// Draw and fog the mission half again as far as TERRAIN DISTANCE selects. Retail's MAXIMUM
+	/// radius is 14 cells; this raises every setting by 50%, so MAXIMUM reaches 21 cells. The far
+	/// clip, the fog and the object draw distances move together. See <see cref="Terrain.TerrainDetail"/>.
+	/// </summary>
+	public static readonly TweakSettingDefinition<bool> ExtendedTerrainDistance = new("tweak.extended_terrain_distance", TweakCategory.Cosmetic, defaultValue: false, recommendedValue: false);
 	#endregion
 
 	#region AI
@@ -190,6 +216,30 @@ public static class Es2TweakSettingDefinitions {
 	/// in any mission, behaves as retail's. See <see cref="Sim.SleepingGuardsFix"/>.
 	/// </summary>
 	public static readonly TweakSettingDefinition<bool> GuardHoldsUntilDestroyed = new("tweak.c5_10_guards_hold", TweakCategory.AI, defaultValue: false, recommendedValue: true);
+
+	/// <summary>
+	/// A squadmate with no standing move or guard order joins a fight the player is already in: it
+	/// takes the player's selected target inside the usual 600 m acquisition range, or whatever is
+	/// shooting at the player. <c>ATTACK MY TARGET</c> and <c>HELP ME OUT!</c> go to every live
+	/// squadmate who can take them, not only the first. <c>HOLD YOUR FIRE</c> and <c>JOIN ON ME</c>
+	/// still call them off, and <c>GOTO GRIDPOINT</c> still ends a fight. <c>FIRE AT WILL</c> stays
+	/// the order that lets them hunt on their own. Retail leaves followers in formation until they
+	/// are shot or given an order, because the player is the group leader and the player think never
+	/// runs the combat reassess that would drag the squad in. See <see cref="Sim.MechObject"/> and
+	/// <see cref="Sim.Ai.SquadOrders.Broadcast"/>.
+	/// </summary>
+	public static readonly TweakSettingDefinition<bool> SquadmatesJoinFight = new("tweak.squadmates_join_fight", TweakCategory.AI, defaultValue: false, recommendedValue: true);
+
+	/// <summary>
+	/// Correct the retail AI defects listed in <c>KNOWN_ISSUES_ES2.md</c>: aim reads the target's
+	/// damage and mount count, weapon choice scores the shield the shot actually faces, combat-rating
+	/// jitter is <c>% 1000</c>, Cybrid aim scatter is signed, a wreck blocks line of sight, obstacle
+	/// avoidance backs off close terrain and machines, only the travelling leader advances the route
+	/// cursor, a later order loads its own route, a follow order completes inside its standoff, a ram
+	/// detonates on the intended target and the run-into latch is cleared, and a sleeping flyer
+	/// reassesses when its group's order advances. Off, each path is the current transcription.
+	/// </summary>
+	public static readonly TweakSettingDefinition<bool> FixAiBugs = new("tweak.fix_ai_bugs", TweakCategory.AI, defaultValue: false, recommendedValue: true);
 	#endregion
 
 	#region FUNCTIONAL
@@ -284,6 +334,16 @@ public static class Es2TweakSettingDefinitions {
 	/// </summary>
 	public static readonly TweakSettingDefinition<bool> AutoSaveSlot10 = new("tweak.auto_save_slot_10", TweakCategory.Functional, defaultValue: false, recommendedValue: false);
 
+	/// <summary>
+	/// FLASH COMM marks each order as going to the whole squad or to one machine, F7 names the
+	/// selected pilot on the message row, and each comm box prints the standing order rather than
+	/// only what the pilot is doing. Retail's FLASH COMM does not say who will hear a row, F7's
+	/// prompt does not name the recipient, and the OBJECTIVE: line reports the behaviour state, so a
+	/// fight overwrites a standing GOTO with ATTACK. See <see cref="Cockpit.MfdFlashCommScreen"/>,
+	/// <see cref="Cockpit.HddCommandScreen"/> and <see cref="Sim.MechObject.StandingOrderCaption"/>.
+	/// </summary>
+	public static readonly TweakSettingDefinition<bool> ClearerSquadOrders = new("tweak.clearer_squad_orders", TweakCategory.Functional, defaultValue: false, recommendedValue: true);
+
 	#endregion
 
 	/// <summary>Every Earthsiege 2 tweak setting, listed after the core's in the Tweaks menu.</summary>
@@ -292,7 +352,8 @@ public static class Es2TweakSettingDefinitions {
 		PreserveSoundPosition, CriticalDamageMessage, ShowSquadmateNumber, HddWeaponIconsOnTop, EverySquadmateReply, FixComputerMessagePreference,
 		FixDefendPositionOrder, FixWeaponDamageRecords,
 		ChargeBarPowerLevel, FlashThroughSecondHit, ShowAltitudeTape, DropPodSoundFromPod, FixRepairDiagramSides,
-		FixTerrainHitPoint, FlyerIgnoresPlayerThrottle, StrandedStingrayClosesIn, GuardHoldsUntilDestroyed, FixGunsightDrag, FixRaptorIIPerspective, ResetCountersOnReplay, SquadmateClearOfTransport, FailWhileEngaged,
-		AutoFillSaveName, AutoSaveSlot10, PlayLastMusicTrack, ShuffleMissionMusic, ChangePbwBeamHue, PerPixelDepthSorting,
+		FixTerrainHitPoint, FlyerIgnoresPlayerThrottle, StrandedStingrayClosesIn, GuardHoldsUntilDestroyed, SquadmatesJoinFight, FixAiBugs, FixGunsightDrag, FixRaptorIIPerspective, ResetCountersOnReplay, SquadmateClearOfTransport, FailWhileEngaged,
+		AutoFillSaveName, AutoSaveSlot10, ClearerSquadOrders, PlayLastMusicTrack, ShuffleMissionMusic, ChangePbwBeamHue, PerPixelDepthSorting,
+		EnhancedTerrain, TerrainFlora, ExtendedTerrainDistance,
 	};
 }

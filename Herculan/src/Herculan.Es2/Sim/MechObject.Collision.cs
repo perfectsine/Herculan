@@ -47,6 +47,12 @@ public sealed partial class MechObject {
 	public SimObject? StandingIn { get; private set; }
 
 	/// <summary>
+	/// The object <see cref="CollisionTest"/> last refused this machine against, or null when the
+	/// refusal was a structure volume or steep ground. Read by the ram fix.
+	/// </summary>
+	private SimObject? CollisionPartner { get; set; }
+
+	/// <summary>
 	/// <c>Mech_CollisionTest</c> (<c>00418f74</c>) — whether the machine's new position is refused,
 	/// either by another object or by the ground being too steep to stand on. Retail behavior:
 	/// docs/retail/simulation/mech-locomotion.md#collision.
@@ -68,6 +74,7 @@ public sealed partial class MechObject {
 	private bool CollisionTest(SimWorld world) {
 		var position = Position;
 		StandingIn = null;
+		CollisionPartner = null;
 
 		var objects = world.Objects;
 		for (int i = 0; i < objects.Count; i++) {
@@ -95,6 +102,7 @@ public sealed partial class MechObject {
 			// "Something ran into me", on whatever was blocked rather than only on a machine. Its one
 			// reader is the ramming state's move slot -- see SimObject.RunInto.
 			other.RunInto = true;
+			CollisionPartner = other;
 
 			// Only a machine is hurt by the impact -- the original's gate is the struck object's
 			// target class, and MechObject is the only class that answers TargetClass.Herc.

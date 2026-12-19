@@ -126,6 +126,13 @@ public sealed class SceneItem {
 	public bool GroundFill { get; set; }
 
 	/// <summary>
+	/// Whether <see cref="TextureHandle"/> holds RGB rather than palette indices. Enhanced terrain
+	/// sets this so the shader lights the sampled colour from the baked shade byte instead of
+	/// looking the index up in the theater ramp. Every other item leaves it false.
+	/// </summary>
+	public bool RgbTexture { get; set; }
+
+	/// <summary>
 	/// The <c>TSBSPPart</c> this item draws a child of, or null for geometry under none — see
 	/// <see cref="BspDrawGroup"/>. The renderer paints a group's items together, in the tree's order
 	/// for the eye, rather than where the item list puts them.
@@ -1082,6 +1089,7 @@ public sealed class SceneRenderer : IDisposable {
 
 		_shader.SetInt("uFullbright", item.Fullbright ? 1 : 0);
 		_shader.SetInt("uGroundFill", item.GroundFill ? 1 : 0);
+		_shader.SetInt("uRgbTexture", item.RgbTexture ? 1 : 0);
 		_shader.SetFloat("uFogDepthBias", item.CellQuantisedFog ? _cellFogBias : 0f);
 		var repointed = item.RepointedRamps ?? Array.Empty<BandRamp>();
 		if (!ReferenceEquals(repointed, _uploadedRepointedRamps)) {

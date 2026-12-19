@@ -99,8 +99,15 @@ public sealed partial class MissionGroup {
 	/// <c>group+0x06</c> — the waypoint group the route cursor runs over. Loaded once, from order
 	/// slot 0, and kept however many orders the group works through: no writer that re-points it has
 	/// been found. See docs/retail/simulation/ai-goals.md#the-route-cursor-is-loaded-once.
+	/// Under <see cref="Settings.Es2TweakSettingDefinitions.FixAiBugs"/> a later order that names a
+	/// route replaces this and resets the cursor. That reload is this engine's own.
 	/// </summary>
-	public IReadOnlyList<Vec3i> Route { get; }
+	public IReadOnlyList<Vec3i> Route {
+		get => _route;
+		private set => _route = value;
+	}
+
+	private IReadOnlyList<Vec3i> _route = Array.Empty<Vec3i>();
 
 	/// <summary>
 	/// <c>group+0x04</c> — the index of the waypoint last reached, shared by the whole group. The four
@@ -361,6 +368,12 @@ public sealed partial class MissionGroup {
 		if (advance && OrderIndex + 1 < _orders.Count && _orders[OrderIndex + 1] != null) {
 			OrderIndex++;
 
+			if (world.Tweaks.GetSettingValue(Settings.Es2TweakSettingDefinitions.FixAiBugs)
+					&& CurrentOrder is { Route.Count: > 0 } next) {
+				Route = next.Route;
+				RouteCursor = 0;
+			}
+
 			for (int i = 0; i < _members.Count; i++) {
 				switch (_members[i]) {
 					case MechObject member:
@@ -397,6 +410,10 @@ public sealed partial class MissionGroup {
 		MissionOrder.VerbGuard => (OrderSubjectGroup != null || OrderSubjectObject != null)
 			&& (SubjectCondition() == ConditionDestroyed
 				|| (!GuardHeldUntilSubjectDestroyed(world) && NoRivalOrderOnSubject(world))),
+
+		MissionOrder.VerbFollow when world.Tweaks.GetSettingValue(Settings.Es2TweakSettingDefinitions.FixAiBugs) =>
+			OrderTarget is { } subject && Leader is { } leader
+				&& leader.Position.ApproxDistanceTo(subject.Position) < MechObject.FollowStandoffRange,
 
 		MissionOrder.VerbPatrol or MissionOrder.VerbTravel or MissionOrder.VerbFollow =>
 			WaypointAt(RouteCursor + 1) == null,

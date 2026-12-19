@@ -118,11 +118,12 @@ public sealed partial class MechObject {
 
 		if (Group is { Side: not 0 } && AiAimScatter[world.Difficulty] is var spread and not 0) {
 			// One-sided: Math_RandomBelow draws in [0, bound), so the aim is only ever displaced the
-			// same way. Reproduced, because it is what the retail enemy's aim does.
+			// same way. Reproduced, because it is what the retail enemy's aim does. Under Fix known
+			// AI bugs the scatter is signed, which is this engine's own correction.
 			point = new Vec3i(
-				point.X + world.Random.NextBelow(spread),
-				point.Y + world.Random.NextBelow(spread),
-				point.Z + world.Random.NextBelow(spread));
+				point.X + AimScatter(world, spread),
+				point.Y + AimScatter(world, spread),
+				point.Z + AimScatter(world, spread));
 		}
 
 		var (yaw, pitch) = TrackWorldPoint(world, point);
@@ -160,14 +161,16 @@ public sealed partial class MechObject {
 	/// <para>The retail figures behind both are in docs/retail/simulation/ai-weapons.md
 	/// ("Choosing a weapon").</para>
 	/// </summary>
-	private WeaponMount? ChooseWeapon(SimWorld world, short aspect, int range, SimObject target) {
+	internal WeaponMount? ChooseWeapon(SimWorld world, short aspect, int range, SimObject target) {
 		int best = SimMath.MapRange(Fear, 0, FearFloorSpan, WeaponScoreFloor, WeaponScoreFloorAfraid);
 
 		// The front/rear test is evaluated here and the RESULT handed to an accessor that expects a
 		// heading — both 0 and 1 land in its front quadrant, so the front shield is what comes back
-		// whichever way the target is facing. Reproduced; see KNOWN_ISSUES_ES2.md.
-		short shield = target.ShieldByHeading(
-			(short)((ushort)(aspect + BinaryAngle.QuarterTurn) < (ushort)BinaryAngle.HalfTurn ? 1 : 0));
+		// whichever way the target is facing. Reproduced; see KNOWN_ISSUES_ES2.md. Under Fix known
+		// AI bugs the real aspect is passed, so a rear shot is scored against the rear shield.
+		short shield = target.ShieldByHeading(FixAiBugs
+			? aspect
+			: (short)((ushort)(aspect + BinaryAngle.QuarterTurn) < (ushort)BinaryAngle.HalfTurn ? 1 : 0));
 
 		short jitter = target.TargetClass == TargetClass.Herc ? MechJitterBound : OtherJitterBound;
 		WeaponMount? chosen = null;
@@ -238,12 +241,20 @@ public sealed partial class MechObject {
 	/// back to this machine, in the target's own turret frame. Built the same way by
 	/// <c>Ai_BuildCombatGeometry</c> and by both travel thinks.
 	///
-	/// <para>Its only consumer is <see cref="ChooseWeapon"/>'s shield-facing test, which is broken, so
-	/// nothing observable depends on it. Kept because the port is of the original's shape, not of its
-	/// working subset.</para>
+	/// <para>Its only consumer is <see cref="ChooseWeapon"/>'s shield-facing test, which is broken
+	/// unless <see cref="Settings.Es2TweakSettingDefinitions.FixAiBugs"/> is on, so nothing
+	/// observable depends on it in the retail path. Kept because the port is of the original's
+	/// shape, not of its working subset.</para>
 	/// </summary>
 	public short AspectOf(SimObject target) => (short)(
 		Detection.HeadingToward(Position, target.Position) - (short)target.Heading + target.AimTwist);
+
+	/// <summary>
+	/// One axis of Cybrid aim scatter. Retail draws <c>[0, spread)</c>; the AI Tweak draws a signed
+	/// offset in <c>[-spread, spread)</c>.
+	/// </summary>
+	internal int AimScatter(SimWorld world, short spread) =>
+		FixAiBugs ? world.Random.NextBelow((short)(spread * 2)) - spread : world.Random.NextBelow(spread);
 
 
 	/// <summary>

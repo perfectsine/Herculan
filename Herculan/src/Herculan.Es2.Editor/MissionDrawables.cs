@@ -1,8 +1,10 @@
 using System.Numerics;
 using Herculan.Engine.Gl;
 using Herculan.Engine.Render;
+using Herculan.Engine.Settings;
 using Herculan.Es2.Render;
 using Herculan.Es2.Scene;
+using Herculan.Es2.Settings;
 using Herculan.Es2.Sim;
 using Silk.NET.OpenGL;
 
@@ -67,6 +69,11 @@ internal sealed class MissionDrawables : IDisposable {
 		var terrainTexture = scene.Models.TerrainBank != null
 			? Keep(scene.Models.TerrainBank.Atlas.Upload(gl, indexed: true))
 			: null;
+		var enhancedTerrain = scene.Models.TerrainBank?.EnhancedAtlas is { } enhancedAtlas
+			? Keep(enhancedAtlas.Upload(gl, linear: true))
+			: null;
+		bool enhanced = enhancedTerrain != null
+			&& TweakSettings.Current.GetSettingValue(Es2TweakSettingDefinitions.EnhancedTerrain);
 
 		foreach (var model in scene.Models.All) {
 			UploadModel(model);
@@ -74,8 +81,9 @@ internal sealed class MissionDrawables : IDisposable {
 
 		// The terrain, and the only item the measuring grid and the selected area's tint are painted onto.
 		_items = new List<SceneItem> {
-			new(terrainMesh, Matrix4x4.Identity, terrainTexture?.Handle) {
-				ShowGrid = settings.ShowGrid, ShowHighlight = true, CellQuantisedFog = true, GroundFill = true
+			new(terrainMesh, Matrix4x4.Identity, enhanced ? enhancedTerrain!.Handle : terrainTexture?.Handle) {
+				ShowGrid = settings.ShowGrid, ShowHighlight = true, CellQuantisedFog = true, GroundFill = true,
+				RgbTexture = enhanced
 			}
 		};
 
@@ -87,6 +95,19 @@ internal sealed class MissionDrawables : IDisposable {
 
 		foreach (var sceneObject in mission.Index.Objects) {
 			Add(sceneObject);
+		}
+
+		scene.RebuildFlora(mission.Index.Objects.Select(placed => placed.Object));
+		if (scene.Flora.Batches.Count > 0) {
+			var floraTexture = Keep(new GpuTexture(gl, scene.Flora.Atlas, scene.Flora.AtlasWidth, scene.Flora.AtlasHeight,
+				linear: true));
+			bool flora = TweakSettings.Current.GetSettingValue(Es2TweakSettingDefinitions.TerrainFlora);
+			foreach (var batch in scene.Flora.Batches) {
+				_items.Add(new SceneItem(Keep(new GpuMesh(gl, batch.Mesh)), Matrix4x4.Identity, floraTexture.Handle) {
+					RgbTexture = true,
+					Visible = flora,
+				});
+			}
 		}
 	}
 

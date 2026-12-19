@@ -1,6 +1,8 @@
 using Herculan.Engine.Numerics;
 using Herculan.Engine;
+using Herculan.Engine.Settings;
 using Herculan.Es2.Render;
+using Herculan.Es2.Settings;
 using Herculan.Es2.Sim;
 
 namespace Herculan.Es2.Scene;
@@ -103,6 +105,12 @@ public sealed class DrawFiling(MissionScene scene) {
 		Submit<BaseObject>();
 		Submit<MechObject>();
 		Submit<FlyerObject>();
+
+		if (TweakSettings.Current.GetSettingValue(Es2TweakSettingDefinitions.TerrainFlora)) {
+			foreach (var batch in scene.Flora.Batches) {
+				table.Entries.Add(batch.Entry);
+			}
+		}
 
 		// Stable, so each pool keeps the order its entries were made in.
 		table.Entries.AddRange(_frameOrder.OrderBy(entry => PoolOrder(entry.Tag)));

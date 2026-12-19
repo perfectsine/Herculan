@@ -68,6 +68,17 @@ public partial class MechObject {
 	public bool RadarForcedActive { get; private set; }
 
 	/// <summary>
+	/// Set by <c>JOIN ON ME</c> and <c>HOLD YOUR FIRE</c> under
+	/// <see cref="Settings.Es2TweakSettingDefinitions.SquadmatesJoinFight"/>, so an auto-join does
+	/// not immediately undo the call-off. Cleared when the player selects a different live target,
+	/// or when a fight order is given. <b>This engine's own.</b>
+	/// </summary>
+	private bool _stayFormed;
+
+	/// <summary>The player's selected target at the moment <see cref="_stayFormed"/> was set.</summary>
+	private SimObject? _stayFormedAgainst;
+
+	/// <summary>
 	/// <c>Mech_ReceiveSquadOrder</c> (<c>00420ad4</c>, mech vtable <c>+0x28</c>) — one machine
 	/// receiving one order. Sixteen of the eighteen verbs over twelve cases; the pairs that the FLASH COMM page
 	/// and the [F7] command display both carry share a case.
@@ -87,6 +98,7 @@ public partial class MechObject {
 			case SquadCommand.AttackMyTarget: {
 				var wanted = world.PlayerMech?.Target;
 				IgnoresPlayerSelection = false;
+				ClearStayFormed();
 
 				if (OutOfAction) {
 					said = ReplyOutOfAction;
@@ -145,6 +157,8 @@ public partial class MechObject {
 			}
 
 			case SquadCommand.HelpMeOut: {
+				ClearStayFormed();
+
 				if (OutOfAction) {
 					said = ReplyOutOfAction;
 					break;
@@ -201,6 +215,7 @@ public partial class MechObject {
 				SquadOrderVerb = SquadOrderNone;
 				accepted = true;
 				DamageFromPlayerGroup = 0;
+				HoldFormation();
 				break;
 			}
 
@@ -227,6 +242,7 @@ public partial class MechObject {
 
 			case SquadCommand.FireAtWill: {
 				IgnoresPlayerSelection = false;
+				ClearStayFormed();
 
 				if (OutOfAction) {
 					said = ReplyOutOfAction;
@@ -273,10 +289,12 @@ public partial class MechObject {
 				accepted = true;
 				FireAtWill = false;
 				DamageFromPlayerGroup = 0;
+				HoldFormation();
 				break;
 
 			case SquadCommand.AttackEnemy:
 				IgnoresPlayerSelection = false;
+				ClearStayFormed();
 
 				if (OutOfAction) {
 					said = ReplyOutOfAction;
@@ -364,6 +382,89 @@ public partial class MechObject {
 	/// The three cases that name something to kill, which all install the order the same way: the
 	/// verb, the object, the tier the order is satisfied at, and then the engage itself.
 	/// </summary>
+	/// <summary>
+	/// Under <see cref="Settings.Es2TweakSettingDefinitions.SquadmatesJoinFight"/>, a follower with
+	/// no standing move or guard order joins when the player has a live selected target inside
+	/// <see cref="AiTargeting.OrdinaryRange"/>, or when the player is under fire. Retail leaves
+	/// followers in formation: the player is the group leader, and the player think never runs the
+	/// combat reassess that would drag the squad in. <b>This engine's own.</b>
+	/// </summary>
+	/// <returns>Whether this machine took a fight.</returns>
+	internal bool TryJoinPlayerFight(SimWorld world) {
+		if (WorldTweaks?.GetSettingValue(Settings.Es2TweakSettingDefinitions.SquadmatesJoinFight) != true) {
+			return false;
+		}
+
+		if (Group is not { LedByPlayer: true } || ReferenceEquals(Group.Leader, this)
+				|| SquadOrderVerb != SquadOrderNone || OutOfAction || IsPlayer) {
+			return false;
+		}
+
+		if (world.PlayerMech is not { } player) {
+			return false;
+		}
+
+		if (_stayFormed) {
+			if (player.Target is { Neutralised: false } now && !ReferenceEquals(now, _stayFormedAgainst)) {
+				ClearStayFormed();
+			} else {
+				return false;
+			}
+		}
+
+		if (player.Target is { Neutralised: false } selected
+				&& Position.ApproxDistanceTo(selected.Position) <= AiTargeting.OrdinaryRange
+				&& AiTargeting.IsTargetable(world, this, selected, TargetFilter.None)) {
+			EngageOrderedTarget(world, selected);
+			return true;
+		}
+
+		if (player.UnderFireWindow <= 0) {
+			return false;
+		}
+
+		MechObject? threat = null;
+		int nearest = HelpRange;
+		foreach (var candidate in world.Objects) {
+			if (candidate is not MechObject other || other.OutOfAction
+					|| !ReferenceEquals(other.Target, player)) {
+				continue;
+			}
+
+			int range = other.Position.ApproxDistanceTo(player.Position);
+			if (range < nearest) {
+				nearest = range;
+				threat = other;
+			}
+		}
+
+		if (threat == null) {
+			return false;
+		}
+
+		EngageOrderedTarget(world, threat);
+		return true;
+	}
+
+	/// <summary>Records a call-off so auto-join does not immediately re-engage.</summary>
+	private void HoldFormation() {
+		if (WorldTweaks?.GetSettingValue(Settings.Es2TweakSettingDefinitions.SquadmatesJoinFight) != true) {
+			return;
+		}
+
+		_stayFormed = true;
+		_stayFormedAgainst = null;
+		if (Group?.Leader is MechObject leader) {
+			_stayFormedAgainst = leader.Target;
+		}
+	}
+
+	/// <summary>Lets auto-join run again after a fight order.</summary>
+	private void ClearStayFormed() {
+		_stayFormed = false;
+		_stayFormedAgainst = null;
+	}
+
 	private void TakeEngageOrder(SimWorld world, SimObject subject) {
 		SquadOrderVerb = SquadOrderEngage;
 		SquadOrderTarget = subject;
@@ -411,6 +512,37 @@ public partial class MechObject {
 				SquadOrderPatrol => PatrolLine,
 				3 or SquadOrderGuard => GuardLine,
 				_ => line
+			};
+		}
+	}
+
+	/// <summary>
+	/// The short standing-order caption a comm box prints under
+	/// <see cref="Settings.Es2TweakSettingDefinitions.ClearerSquadOrders"/>, or null to keep
+	/// <see cref="SquadOrderLineIndex"/>'s retail word. DEAD, IMMOBILE and FLEE stay as they are.
+	/// A standing GOTO, PATROL, GUARD or ATTACK wins; otherwise FIRE AT WILL reads FREE and the
+	/// radar latch reads SCAN or EMCON. The comm box is narrow, so these are engine captions rather
+	/// than the full retail order names. <b>This engine's own.</b>
+	/// </summary>
+	public string? StandingOrderCaption {
+		get {
+			if (WorldTweaks?.GetSettingValue(Settings.Es2TweakSettingDefinitions.ClearerSquadOrders) != true) {
+				return null;
+			}
+
+			int line = Behaviour.State?.ObjectiveLine ?? FormUpLine;
+			if (Immobilised || Destroyed || line == FleeLine) {
+				return null;
+			}
+
+			return SquadOrderVerb switch {
+				SquadOrderMove => "GOTO",
+				SquadOrderPatrol => "PATROL",
+				SquadOrderGuard => "GUARD",
+				SquadOrderEngage => "ATTACK",
+				_ when Behaviour.State is { Committed: true } => "ATTACK",
+				_ when FireAtWill => "FREE",
+				_ => RadarForcedActive ? "SCAN" : "EMCON"
 			};
 		}
 	}

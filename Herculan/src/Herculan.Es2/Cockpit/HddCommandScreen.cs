@@ -498,12 +498,38 @@ public sealed class HddCommandScreen {
 				Occupied: true,
 				Name: PilotName(i, mate),
 				ConditionIndex: ConditionOf(mate),
-				OrderIndex: Objective(i));
+				OrderIndex: Objective(i),
+				OrderCaption: StandingCaption(mate));
 		}
 
 		return new HddCommandState(View, Raster, markers, pilots, SelectedPilot, SelectedOrder,
-			chosenBox, linkTarget, linkSaved, strings?.Text(PromptGroup, PromptIndex), Blink);
+			chosenBox, linkTarget, linkSaved, MessageRow(strings), Blink);
 	}
+
+	/// <summary>
+	/// The message-row prompt, with the selected pilot's name appended under
+	/// <see cref="Es2TweakSettingDefinitions.ClearerSquadOrders"/> so it is obvious the next XMIT is
+	/// for that one machine. The SELECT PILOT prompt is unchanged. This engine's own.
+	/// </summary>
+	private string? MessageRow(StringFile? strings) {
+		string? prompt = strings?.Text(PromptGroup, PromptIndex);
+		if (!ClearerSquadOrders || SelectedPilot < 0 || SelectedPilot >= Squad.Count) {
+			return prompt;
+		}
+
+		string name = PilotName(SelectedPilot, Squad[SelectedPilot]);
+		return prompt is { Length: > 0 } ? $"{prompt}  {name}" : name;
+	}
+
+	/// <summary>
+	/// The standing-order caption for a comm box, or null to keep the retail OBJECTIVE: word.
+	/// </summary>
+	private static string? StandingCaption(SimObject mate) =>
+		mate is MechObject mech ? mech.StandingOrderCaption : null;
+
+	/// <summary>Whether the clearer-orders Tweak is on for this screen's world, or the live menu.</summary>
+	private bool ClearerSquadOrders =>
+		(World?.Tweaks ?? TweakSettings.Current).GetSettingValue(Es2TweakSettingDefinitions.ClearerSquadOrders);
 
 	/// <summary>
 	/// Where the selected pilot's link line goes, and whether it is the saved pick's — <c>HddCommandScreen_Update</c>

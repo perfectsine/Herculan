@@ -11,6 +11,8 @@ tweak.show_accurate_speed.display_name         Afficher la vitesse exacte
 tweak.show_accurate_speed.description          Affiche la vraie vitesse de déplacement du HERC sur le HUD. Le jeu original affiche environ le double de la vitesse réelle pendant la marche. La valeur en course est inchangée.
 tweak.show_even_shield_balance.display_name    Arrondir la répartition des boucliers
 tweak.show_even_shield_balance.description     Chaque pression sur une touche de répartition des boucliers change les nombres affichés d'exactement 20 : une pression vers l'avant depuis le centre affiche 120/80. Le jeu original arrondit le nombre avant vers le bas, et une pression le déplace d'un peu moins de 20, si bien que la même pression affiche 119/81.
+tweak.show_fps.display_name                    Afficher les images par seconde
+tweak.show_fps.description                     Affiche le nombre d'images par seconde dans un coin de la fenêtre, dans le menu principal et en mission. Le jeu original n'en a pas.
 tweak.fix_nacelle_impact_position.display_name Corriger la position de l'effet d'impact sur les nacelles
 tweak.fix_nacelle_impact_position.description  Affiche l'effet d'impact d'un tir sur la nacelle droite du Razor du bon côté, au lieu de toujours sur la nacelle gauche.
 tweak.preserve_sound_position.display_name     Préserver la position des sons
@@ -41,6 +43,18 @@ tweak.change_pbw_beam_hue.display_name  Changer la teinte PBW
 tweak.change_pbw_beam_hue.description   Dans le jeu original, les rayons du PBW et du PBW2 utilisent la même texture que les lasers, ce qui les rend impossibles à distinguer. Cet ajustement modifie la teinte du PBW et du PBW2 pour plus de clarté, d'après les couleurs de Metaltech: Earthsiege.
 tweak.per_pixel_depth_sorting.display_name  Profondeur par pixel
 tweak.per_pixel_depth_sorting.description   Dessine la vue 3D avec un test de profondeur à chaque pixel, de sorte que là où deux éléments se chevauchent, le plus proche est visible. Le jeu original peint le sol morceau par morceau, du plus lointain au plus proche, et chaque objet en entier par-dessus tout ce qui a été peint avant, si bien qu'un impact sur un bâtiment apparaît entier devant le bâtiment ou pas du tout, jamais à moitié dedans.
+tweak.enhanced_terrain.display_name  Terrain amélioré
+tweak.enhanced_terrain.description   Dessine le sol avec des textures couleur plus fines, filtrées en douceur. Des images de remplacement peuvent être placées dans ENHANCED\terrain sous l'installation, un dossier par banque de théâtre. Sans elles, le sol d'origine est agrandi. La forme du terrain et la mission restent inchangées.
+tweak.terrain_flora.display_name  Flore du terrain
+tweak.terrain_flora.description   Disperse des plantes sur le sol ouvert, selon le théâtre. Le jeu original n'en dessine aucune. Les aires, les routes, les pentes raides et le sol autour des structures restent dégagés. Des cartes de remplacement peuvent être placées dans ENHANCED\flora sous l'installation. La mission elle-même reste inchangée.
+tweak.extended_terrain_distance.display_name  Distance de terrain étendue
+tweak.extended_terrain_distance.description   Dessine et embrume le sol une fois et demie plus loin que DISTANCE DU TERRAIN. MAXIMUM d'origine atteint 14 cases ; ceci le porte à 21. Prend effet au prochain chargement de mission.
+tweak.clearer_squad_orders.display_name  Ordres d'escouade plus clairs
+tweak.clearer_squad_orders.description   FLASH COMM indique si chaque ordre va à toute l'escouade ou à une seule machine, F7 nomme le coéquipier sélectionné sur la ligne de message, et chaque boîtier affiche l'ordre en cours. Le jeu original ne dit pas qui entendra une ligne FLASH COMM, F7 ne nomme pas le destinataire, et la ligne OBJECTIVE indique ce que le pilote fait plutôt que ce qu'on lui a ordonné.
+tweak.squadmates_join_fight.display_name  Les coéquipiers rejoignent le combat
+tweak.squadmates_join_fight.description   Les coéquipiers sans ordre de déplacement ou de garde rejoignent le combat quand vous avez une cible à portée ou que vous êtes sous le feu. ATTACK MY TARGET et HELP ME OUT vont à toute l'escouade. HOLD YOUR FIRE et JOIN ON ME les rappellent toujours. Le jeu original les laisse en formation jusqu'à ce qu'ils soient touchés ou reçoivent un ordre.
+tweak.fix_ai_bugs.display_name  Corriger les bogues d'IA connus
+tweak.fix_ai_bugs.description   Corrige les défauts d'IA du jeu original : viser les parties endommagées de la cible, noter le bouclier réellement visé, utiliser un jitter de cote de combat complet, disperser la visée Cybrid des deux côtés, traiter les épaves comme bloquant la ligne de vue, reculer devant les obstacles proches, garder un groupe en voyage sur sa route, charger la route d'un ordre suivant, terminer un ordre de suivi à distance de tenue, percuter seulement la cible prévue, et réveiller les volants endormis quand leurs ordres avancent.
 tweak.aspect_ratio.display_name  Format d'image
 tweak.aspect_ratio.description  La forme dans laquelle une mission est rendue. Original la rend en 4:3, avec des bandes sur les côtés d'une fenêtre plus large ; panoramique la rend aux proportions de la fenêtre et en montre davantage sur les côtés. Les écrans hors mission sont toujours en 4:3.
 tweak.aspect_ratio.vanilla  Original (4:3)

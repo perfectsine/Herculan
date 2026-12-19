@@ -169,8 +169,10 @@ public sealed partial class FlyerObject {
 			return;
 		}
 
-		if (Behaviour.DwellCountdown == 0 && state.Reassesses) {
-			SelectBehaviour();
+		if (Behaviour.DwellCountdown == 0 && (state.Reassesses
+				|| (world.Tweaks.GetSettingValue(Settings.Es2TweakSettingDefinitions.FixAiBugs)
+					&& ReferenceEquals(state, FlyerBehaviourState.Sleeping)))) {
+			SelectBehaviour(world);
 		}
 
 		if (Behaviour.State is { SuppressesDwell: false }) {
@@ -213,12 +215,21 @@ public sealed partial class FlyerObject {
 	/// (docs/retail/simulation/ai-flyers.md#orders--flyer_aiselectbehaviour-00422d00, and
 	/// KNOWN_ISSUES_ES2.md); this engine leaves the aircraft in the state it has instead.</para>
 	/// </summary>
-	private void SelectBehaviour() {
+	private void SelectBehaviour(SimWorld world) {
+		bool wake = world.Tweaks.GetSettingValue(Settings.Es2TweakSettingDefinitions.FixAiBugs);
 		switch (Group?.OrderVerb ?? MissionGroup.NoOrder) {
 			case MissionOrder.VerbSearchDestroy:
+				if (wake) {
+					Disarmed = false;
+				}
+
 				SetBehaviourState(FlyerBehaviourState.SearchAndDestroy);
 				break;
 			case MissionOrder.VerbPatrol:
+				if (wake) {
+					Disarmed = false;
+				}
+
 				SetBehaviourState(FlyerBehaviourState.Patrolling);
 				break;
 			case MissionOrder.VerbSleep:

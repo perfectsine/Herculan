@@ -393,6 +393,13 @@ public sealed partial class MechObject : SimObject {
 	/// </summary>
 	internal Engine.Settings.TweakSettings? WorldTweaks { get; set; }
 
+	/// <summary>
+	/// Whether <see cref="Settings.Es2TweakSettingDefinitions.FixAiBugs"/> is on for this machine's
+	/// world. Off, every AI path below stays the retail transcription.
+	/// </summary>
+	internal bool FixAiBugs =>
+		WorldTweaks?.GetSettingValue(Settings.Es2TweakSettingDefinitions.FixAiBugs) == true;
+
 	/// <summary>The counter every <see cref="SetBehaviourState"/> steps: its world's, from <see cref="SimWorld.Add"/> on.</summary>
 	internal DwellJitter DwellJitter { get; set; }
 

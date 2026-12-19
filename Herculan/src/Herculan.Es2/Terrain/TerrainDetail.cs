@@ -34,12 +34,29 @@ public static class TerrainDetail {
 	public const int DefaultLevel = 2;
 
 	/// <summary>
-	/// The draw radius one setting selects, in cells, with the shift-15 correction applied — the
-	/// whole of <c>Terrain_SetupVisibleRegion</c>'s write.
+	/// How much farther the extended-distance tweak draws and fogs, as a numerator over 2.
+	/// 3/2 is the 50% bump. This is HERCULAN's own scale, not a retail value.
 	/// </summary>
-	public static int RadiusFor(int level, int cellSizeShift) {
+	public const int ExtendedNumerator = 3;
+
+	/// <summary>The denominator of <see cref="ExtendedNumerator"/>.</summary>
+	public const int ExtendedDenominator = 2;
+
+	/// <summary>
+	/// The draw radius one setting selects, in cells, with the shift-15 correction applied — the
+	/// whole of <c>Terrain_SetupVisibleRegion</c>'s write. <paramref name="extended"/> then raises
+	/// that radius by half, so the far clip, the fog and the object draw distances move together.
+	/// </summary>
+	/// <param name="level">The TERRAIN DISTANCE setting, 0 to 2.</param>
+	/// <param name="cellSizeShift">The zone's cell size shift.</param>
+	/// <param name="extended">Whether the extended-distance tweak is on.</param>
+	public static int RadiusFor(int level, int cellSizeShift, bool extended = false) {
 		int radius = RadiusInCells[Math.Clamp(level, 0, RadiusInCells.Length - 1)];
-		return cellSizeShift > 14 ? radius >> (cellSizeShift - 14) : radius;
+		if (cellSizeShift > 14) {
+			radius >>= cellSizeShift - 14;
+		}
+
+		return extended ? radius * ExtendedNumerator / ExtendedDenominator : radius;
 	}
 
 	/// <summary>

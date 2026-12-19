@@ -278,6 +278,7 @@ public sealed class FrontEndWindow : IDisposable {
 
 		if (_screenshotPath == null) {
 			_menus.Draw(_window.View.Native?.Win32?.Hwnd ?? 0, _window.FullScreen, revealOnHover && HasFocus);
+			FpsOverlay.Draw();
 		}
 
 		_imgui.Render();

@@ -15,7 +15,16 @@ public sealed class GpuTexture : IDisposable {
 	private readonly GL _gl;
 
 	/// <summary>Uploads an RGBA8 image of <c>width * height * 4</c> bytes.</summary>
-	public GpuTexture(GL gl, ReadOnlySpan<byte> rgbaPixels, int width, int height) {
+	/// <param name="gl">The context to upload into.</param>
+	/// <param name="rgbaPixels">The image, tightly packed RGBA8, top row first.</param>
+	/// <param name="width">The image's width in texels.</param>
+	/// <param name="height">The image's height in texels.</param>
+	/// <param name="linear">
+	/// Sample with bilinear filtering. Off by default, which is the original's point sampling.
+	/// Enhanced terrain asks for it; every other upload stays nearest. No mipmaps either way:
+	/// an atlas packs neighbouring frames a few texels apart, and a mip chain would bleed them.
+	/// </param>
+	public GpuTexture(GL gl, ReadOnlySpan<byte> rgbaPixels, int width, int height, bool linear = false) {
 		CheckSize(rgbaPixels, width, height);
 		_gl = gl;
 		Width = width;
@@ -32,8 +41,10 @@ public sealed class GpuTexture : IDisposable {
 			}
 		}
 
-		_gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
-		_gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
+		int minFilter = linear ? (int)TextureMinFilter.Linear : (int)TextureMinFilter.Nearest;
+		int magFilter = linear ? (int)TextureMagFilter.Linear : (int)TextureMagFilter.Nearest;
+		_gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, minFilter);
+		_gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, magFilter);
 
 		// Clamp rather than repeat: every UV this engine generates is inside a frame's own rect, so a
 		// value outside 0..1 means something upstream is wrong, and clamping keeps that as a visible

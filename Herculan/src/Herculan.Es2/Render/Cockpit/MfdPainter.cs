@@ -561,6 +561,15 @@ internal sealed class MfdPainter {
 			drawLabel(font, MfdLayout.FlashCommHotkeyFont, text, hotkey,
 				insetX + rows.X0, top, insetX + rows.X1, top + rows.RowHeight,
 				LabelAlign.Left, MfdLayout.FlashCommTextMarginX);
+
+			// ALL / ONE is this engine's own, under Clearer squad orders: retail's page never says
+			// who a row will reach. The mark follows live dispatch, so ATTACK MY TARGET and HELP ME
+			// OUT read ALL once Squadmates join the fight is on.
+			if (page.ShowRecipients) {
+				drawLabel(font, MfdLayout.FlashCommHotkeyFont, page.GoesToWholeSquad(i) ? "ALL" : "ONE", -1,
+					insetX + rows.X0, top, insetX + rows.X1, top + rows.RowHeight,
+					LabelAlign.Right, MfdLayout.FlashCommTextMarginX);
+			}
 		}
 
 		int plate = state.ShowsPressed(CockpitWidgetId.Mfd(MfdLayout.TransmitButton))

@@ -553,7 +553,7 @@ public sealed partial class MechObject {
 	/// <c>Ai_LineOfSightBlocked</c> (<c>0041dc24</c>)'s three answers. See
 	/// docs/retail/simulation/ai-combat-states.md.
 	/// </summary>
-	private enum LineOfSight {
+	internal enum LineOfSight {
 		/// <summary>Nothing in the way.</summary>
 		Clear,
 

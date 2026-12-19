@@ -1,8 +1,10 @@
 using HercWorks.Core.Data.File.Cfg;
 using System.Numerics;
 using Herculan.Engine.Render;
+using Herculan.Engine.Settings;
 using Herculan.Es2.Content;
 using Herculan.Es2.Render;
+using Herculan.Es2.Settings;
 using Herculan.Es2.Sim;
 
 namespace Herculan.Es2.Scene;
@@ -70,6 +72,7 @@ public sealed class WorldDrawItems {
 	private Camera? _frameCamera;
 	private int _frameFocalPixels;
 	private SimulatorPreferences? _preferences;
+	private readonly SceneItem[] _floraItems;
 
 	public WorldDrawItems(MissionScene scene, SceneUploads uploads, DrawFiling filing, uint? terrainTexture) {
 		_scene = scene;
@@ -96,6 +99,8 @@ public sealed class WorldDrawItems {
 				Build(sceneObject, model, built, playerItems);
 			}
 		}
+
+		_floraItems = BuildFlora(scene, uploads, built);
 
 		// A unit whose group is still waiting on its arrival action is not in the mission, and
 		// Scene_SubmitFrameObjects does not submit it -- but it does submit it the moment the group
@@ -138,6 +143,7 @@ public sealed class WorldDrawItems {
 		Piloted = playerItems.Count > 0
 			? All.Where(entry => !playerItems.Contains(entry)).ToArray()
 			: All;
+		ApplyFloraVisible();
 	}
 
 	public SceneItem Terrain { get; }
@@ -179,6 +185,37 @@ public sealed class WorldDrawItems {
 		_frameFocalPixels = focalPixels;
 		_preferences = preferences;
 		SelectDetail(camera, focalPixels);
+		ApplyFloraVisible();
+	}
+
+	/// <summary>Shows or hides the flora batches to match the live tweak.</summary>
+	public void ApplyFloraVisible() {
+		bool show = TweakSettings.Current.GetSettingValue(Es2TweakSettingDefinitions.TerrainFlora);
+		foreach (var item in _floraItems) {
+			item.Visible = show;
+		}
+	}
+
+	private static SceneItem[] BuildFlora(MissionScene scene, SceneUploads uploads, List<SceneItem> built) {
+		if (uploads.FloraTexture is not { } texture) {
+			return [];
+		}
+
+		var items = new List<SceneItem>(scene.Flora.Batches.Count);
+		foreach (var batch in scene.Flora.Batches) {
+			if (!uploads.FloraMeshes.TryGetValue((batch.CellX, batch.CellY), out var mesh)) {
+				continue;
+			}
+
+			var item = new SceneItem(mesh, Matrix4x4.Identity, texture.Handle) {
+				RgbTexture = true,
+				Filing = batch.Entry,
+			};
+			built.Add(item);
+			items.Add(item);
+		}
+
+		return items.ToArray();
 	}
 
 	/// <summary>

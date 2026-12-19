@@ -332,6 +332,9 @@ uniform float uFogStart;
 uniform float uFogEnd;
 uniform sampler2D uTexture;
 uniform bool uTextureEnabled;
+// Enhanced terrain: uTexture holds RGB rather than a palette index, and the baked shade byte
+// multiplies that colour. Off for every vanilla draw. See SceneItem.RgbTexture.
+uniform bool uRgbTexture;
 uniform float uShadeRampRows;
 // The row of uShadeRampTable holding the palette straight through. See SurfaceRampTable.PaletteRow.
 uniform float uShadeRampPaletteRow;
@@ -742,12 +745,20 @@ void main() {
 			discard;
 		}
 
-		// The exact indexed path: uTexture's red channel is the texel's PALETTE INDEX, not its
-		// colour, and the original's span writes rampRow(shade)[index] — the light level picks
-		// a row of the theater .RMP and the texel picks the column. uPaletteRamp is that table
-		// expanded through the palette, so this is one sample and no approximation. The row is
-		// Raster_ShadeRampRow's own selection, floor(shade * (levels - 1) / 256).
-		if (uPaletteRampEnabled) {
+		// Enhanced terrain samples RGB and lights it from the baked shade byte. Distance still
+		// fades through the fog mix below, because this path does not settle fog through the ramp.
+		if (uRgbTexture) {
+			baseColor = texel.rgb * (shade / 255.0);
+			// Skip the untextured ground fill below: that branch runs whenever a textured
+			// fragment did not settle through the palette ramp, and terrain always carries a
+			// fill index. Fog still applies, because this path does not set fogSettled.
+			texturedExact = true;
+		} else if (uPaletteRampEnabled) {
+			// The exact indexed path: uTexture's red channel is the texel's PALETTE INDEX, not its
+			// colour, and the original's span writes rampRow(shade)[index] — the light level picks
+			// a row of the theater .RMP and the texel picks the column. uPaletteRamp is that table
+			// expanded through the palette, so this is one sample and no approximation. The row is
+			// Raster_ShadeRampRow's own selection, floor(shade * (levels - 1) / 256).
 			float row = clamp(floor(shade * (uShadeLevels - 1.0) / 256.0), 0.0, uShadeLevels - 1.0);
 
 			// The depth bias, which the original adds to this same row offset as a whole number of
