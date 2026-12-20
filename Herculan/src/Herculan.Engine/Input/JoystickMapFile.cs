@@ -198,7 +198,7 @@ public sealed class JoystickMapFile {
 		}
 
 		var text = new StringBuilder();
-		text.AppendLine(";; HERCULAN's own controller settings, read by every game.");
+		text.AppendLine(";; HercWorks's own controller settings, read by every game.");
 		text.AppendLine(";;");
 		text.AppendLine(";; One section per kind of device: [Gamepad] for every gamepad, [Joystick <GUID>]");
 		text.AppendLine(";; for one model of joystick, and [Joystick] for any other joystick.");

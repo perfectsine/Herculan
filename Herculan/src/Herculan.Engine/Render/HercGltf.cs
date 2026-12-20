@@ -161,7 +161,7 @@ public static class HercGltf {
 		File.WriteAllBytes(binPath, buffer.ToArray());
 
 		var root = new Dictionary<string, object?> {
-			["asset"] = new Dictionary<string, object?> { ["version"] = "2.0", ["generator"] = "HERCULAN HercGltf" },
+			["asset"] = new Dictionary<string, object?> { ["version"] = "2.0", ["generator"] = "HercWorks HercGltf" },
 			["scene"] = 0,
 			["scenes"] = new[] { new Dictionary<string, object?> { ["nodes"] = document.SceneRoots } },
 			["nodes"] = nodes,

@@ -25,6 +25,7 @@ convert_dts-master/
 *.pdf
 *.iso
 *.zip
+/out/
 dxwnd/
 
 # ImGui writes this beside the working directory when the debug panel is used.

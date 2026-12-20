@@ -125,7 +125,7 @@ public static class MovieHost {
 	}
 
 	private static int Present(MoviePlayer player, string? screenshotPath, bool silentAudio) {
-		using var window = new EngineWindow($"HERCULAN Engine — movie");
+		using var window = new EngineWindow($"HercWorks Engine — movie");
 
 		ShaderProgram? shader = null;
 		GpuOverlayMesh? mesh = null;

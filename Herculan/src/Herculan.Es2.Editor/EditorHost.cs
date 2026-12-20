@@ -230,7 +230,7 @@ public sealed class EditorHost {
 				CustomMissions.IncludedNames().Select(name => name + MissionFileLaunch.MissionExtension));
 		_volBrowser = new MissionBrowser("Load from VOL", "The install's archives hold no missions.",
 			() => MissionBrowser.Archived(All()));
-		_customBrowser = new MissionBrowser("Load custom mission", "No custom missions are saved in the install, and none come with HERCULAN.",
+		_customBrowser = new MissionBrowser("Load custom mission", "No custom missions are saved in the install, and none come with HercWorks.",
 			() => MissionBrowser.Custom(All()));
 		_saving = new MissionSaving(launch.InstallRoot, launch.ShellContent, _missionCache);
 		_saving.Saved += _volBrowser.Refresh;
@@ -241,7 +241,7 @@ public sealed class EditorHost {
 			zone => _heightmaps?.For(zone), new TerrainImageForm("New mission's terrain from", _pictures));
 		_toolbox = new EditorToolbox(launch.SimulatorContent);
 
-		Console.WriteLine($"HERCULAN Mission Editor on {launch.InstallRoot}");
+		Console.WriteLine($"HercWorks Mission Editor on {launch.InstallRoot}");
 		OpenFirst(launch.Mission);
 
 		Console.WriteLine("RMB + mouse to look, WASD/arrows to move, Q/E down/up, Shift boosts, click to select, "
@@ -276,7 +276,7 @@ public sealed class EditorHost {
 		return new EditorResult(host._exit, host._exit == EditorExit.Play ? host._play : null);
 	}
 
-	private string WindowTitle => _mission?.Title(_saving.Dirty) ?? "HERCULAN Mission Editor";
+	private string WindowTitle => _mission?.Title(_saving.Dirty) ?? "HercWorks Mission Editor";
 
 	// Puts up the list holding <named>, or else the one the editor last opened or saved, and loads it as a pick from that
 	// list is, once the first frame has drawn its "Loading" line. A mission named at launch that no list holds leaves Load

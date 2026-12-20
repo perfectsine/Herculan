@@ -260,7 +260,7 @@ public static class Es1MissionHost {
 
 		Console.WriteLine("Close the window to quit" + (player == null ? " (or Esc)." : "."));
 		string source = tape != null ? Path.GetFileName(tape.FilePath) : missionName ?? "data\\script.dat";
-		return Show(installRoot, files.Preferences, content, scene, world, views, $"HERCULAN — Metaltech: Earthsiege — {source}, zone {header[1]}",
+		return Show(installRoot, files.Preferences, content, scene, world, views, $"HercWorks — Metaltech: Earthsiege — {source}, zone {header[1]}",
 			tape, recording, window, Es1Sound.MissionStartDevices(installRoot, soundOn), silent,
 			new MenuLayer(imguiFontPath, imguiItalicFontPath, menus));
 	}

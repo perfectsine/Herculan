@@ -290,7 +290,7 @@ internal sealed class EditorMission {
 
 	/// <summary>The window title, the name marked <c>*</c> when changes are unsaved.</summary>
 	/// <param name="unsaved">Whether unsaved changes are held.</param>
-	public string Title(bool unsaved) => $"HERCULAN Mission Editor — {Name}{(unsaved ? "*" : "")}, zone {Zone}";
+	public string Title(bool unsaved) => $"HercWorks Mission Editor — {Name}{(unsaved ? "*" : "")}, zone {Zone}";
 
 	/// <summary>
 	/// Opens a handoff with a mission document as its <c>.MSN</c>: the document's generated <c>script.dat</c> and

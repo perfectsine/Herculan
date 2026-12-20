@@ -23,7 +23,7 @@ internal sealed class PlayInGame {
 	/// <summary>The game's program beside the editor's, or null when it is not there.</summary>
 	public static string? GamePath {
 		get {
-			string path = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Herculan.exe" : "Herculan");
+			string path = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "HercWorks.exe" : "HercWorks");
 			return File.Exists(path) ? path : null;
 		}
 	}

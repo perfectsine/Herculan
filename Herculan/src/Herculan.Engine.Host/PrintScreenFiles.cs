@@ -34,7 +34,7 @@ static class PrintScreenFiles {
 		try {
 			byte[] png = PngEncoder.Encode(width, height, rgb);
 			Directory.CreateDirectory(folder);
-			string stem = $"HERCULAN {taken:yyyy-MM-dd HH-mm-ss}";
+			string stem = $"HercWorks {taken:yyyy-MM-dd HH-mm-ss}";
 			string path = Path.Combine(folder, stem + ".png");
 			for (int n = 2; ; n++) {
 				try {

@@ -33,7 +33,7 @@ namespace Herculan.Es1.Shell;
 /// </summary>
 public static class Es1ShellHost {
 	/// <summary>The window's title.</summary>
-	public const string Title = "HERCULAN — Metaltech: Earthsiege";
+	public const string Title = "HercWorks — Metaltech: Earthsiege";
 
 	/// <summary>The program's status after a severity-5 assert, <c>__exit</c>(1) (docs/es1/simulation/asserts.md#severities).</summary>
 	public const int AssertExitStatus = 1;

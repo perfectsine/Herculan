@@ -16,7 +16,7 @@ static class HostArguments {
 		string variables = string.Join(" or ", games.Select(game => game.Identity.PathVariable));
 		string folders = string.Join(" or ", games.Select(game => game.Identity.FolderName));
 		string head = $"""
-			Usage: Herculan.Engine.Host [<install>] [<mission>] [options]
+			Usage: HercWorks [<install>] [<mission>] [options]
 
 			  <install>   the install of any game below, whichever game it holds runs; default the game whose own option
 			              is given, else a window asking which game, unless "Don't ask again" was ticked there; then

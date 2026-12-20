@@ -150,7 +150,7 @@ sealed class SimulatorHost : IDisposable {
 			hostSession.SendStartMission(files.Script, files.Player, files.Counters, files.Text);
 		}
 
-		_window = new EngineWindow(window, $"HERCULAN Engine — zone {mission.Header.ZoneIndex}");
+		_window = new EngineWindow(window, $"HercWorks Engine — zone {mission.Header.ZoneIndex}");
 
 		var cockpitInput = new CockpitInput();
 		var tape = new TapePlayback(start.TapePlayer, _preferences, () => Fit().Frame, cockpitInput, _keyMap);

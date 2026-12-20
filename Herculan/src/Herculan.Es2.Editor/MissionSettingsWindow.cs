@@ -17,8 +17,8 @@ internal sealed class MissionSettingsWindow {
 	private const float StartHeight = 640f;
 
 	private readonly Func<string> _name;
-	private const string RetailLabel = "Retail and HERCULAN";
-	private const string HerculanOnlyLabel = "HERCULAN only";
+	private const string RetailLabel = "Retail and HercWorks";
+	private const string HerculanOnlyLabel = "HercWorks only";
 
 	private readonly TheaterChanger _theaters;
 	private readonly IReadOnlyList<string> _labels;
@@ -122,7 +122,7 @@ internal sealed class MissionSettingsWindow {
 		string? why = _playableIn.WhyFixed;
 		ImGui.AlignTextToFramePadding();
 		ImGui.Text("Playable in:");
-		EditorText.Tooltip("With \"HERCULAN only\" selected, the limits shown in the lower-left corner of the viewport" +
+		EditorText.Tooltip("With \"HercWorks only\" selected, the limits shown in the lower-left corner of the viewport" +
 			"are not enforced. Retail can still load the mission, but will crash if a limit is exceeded.");
 		ImGui.SameLine();
 		ImGui.BeginDisabled(why != null);

@@ -3,7 +3,7 @@ using System.Text;
 namespace Herculan.Engine.Platform;
 
 /// <summary>
-/// The folder the player's settings are kept in, <c>%APPDATA%\Herculan</c> on Windows and the platform's user-config
+/// The folder the player's settings are kept in, <c>%APPDATA%\HercWorks</c> on Windows and the platform's user-config
 /// directory elsewhere, and a save into it that a crash cannot leave half-written. Each setting has a file of its own,
 /// read and written by the one class it belongs to, so the game and the editor never write the same file.
 /// </summary>
@@ -11,7 +11,7 @@ public static class UserConfig {
 	/// <summary>The folder. It may not exist yet: <see cref="Write"/> creates it.</summary>
 	public static string Folder => Path.Combine(
 		Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
-		"Herculan");
+		"HercWorks");
 
 	/// <summary>The path of a file in <see cref="Folder"/>.</summary>
 	/// <param name="fileName">The file's name.</param>

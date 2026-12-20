@@ -44,7 +44,7 @@ public sealed class EngineWindow : IDisposable {
 
 	/// <summary>A turn in a window of its own, made for it and closed with it.</summary>
 	/// <inheritdoc cref="HostWindow(int, int, WindowPlacement?, bool)"/>
-	public EngineWindow(string title = "HERCULAN Engine", int width = 1280, int height = 960,
+	public EngineWindow(string title = "HercWorks Engine", int width = 1280, int height = 960,
 			WindowPlacement? placement = null, bool maximized = false)
 		: this(new HostWindow(width, height, placement, maximized), title, ownsHost: true) {
 	}

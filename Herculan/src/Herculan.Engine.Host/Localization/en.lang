@@ -45,6 +45,8 @@ tweak.per_pixel_depth_sorting.display_name  Per-pixel depth sorting
 tweak.per_pixel_depth_sorting.description   Draw the 3D view with a depth test at every pixel, so wherever two things overlap, the nearer one shows. Retail paints the ground one patch at a time from far to near, and each object whole over everything painted before it, so an impact on a building shows whole in front of the building or not at all, never half inside it.
 tweak.enhanced_terrain.display_name  Enhanced terrain
 tweak.enhanced_terrain.description   Draw the ground from higher-resolution colour textures, filtered smoothly. Replacement pictures can be placed in ENHANCED\terrain under the install, one folder per theater bank. Without them the original ground is enlarged. The land's shape and the mission stay as they are.
+tweak.enhanced_hercs.display_name  Enhanced HERCs
+tweak.enhanced_hercs.description   Draw a HERC from a remeshed model when one is present in ENHANCED\hercs under the install. Fitted weapons are subdivided to match. A missing remesh falls back to the original mesh. Hardpoints, damage and the mission stay as they are.
 tweak.terrain_flora.display_name  Terrain flora
 tweak.terrain_flora.description   Scatter plants over open ground, matching the theater. Retail draws none. Pads, roads, steep faces and the ground around structures stay clear. Replacement cards can be placed in ENHANCED\flora under the install. The mission itself stays as it is.
 tweak.extended_terrain_distance.display_name  Extended terrain distance
@@ -163,7 +165,7 @@ tweak.es1_fix_build_exploit.display_name  Fix build exploit
 tweak.es1_fix_build_exploit.description  Fix a bug which could be exploited to build a HERC you shouldn't have access to by switching back and forth between careers.
 tweaks.title                   Tweaks
 tweaks.description             Tweaks alter game behavior, generally either to fix bugs or provide quality-of-life enhancements. For the closest-to-vanilla experience (bugs included), click "None" to disable all tweaks.
-tweaks.note                    Some minor cosmetic bugs and potential crashes are not reproduced in HERCULAN. Support for modern input devices and alternate control schemes is always available via the Controller menu.
+tweaks.note                    Some minor cosmetic bugs and potential crashes are not reproduced in HercWorks. Support for modern input devices and alternate control schemes is always available via the Controller menu.
 tweaks.category.cosmetic       Cosmetic
 tweaks.category.ai             AI
 tweaks.category.functional     Functional
@@ -180,15 +182,15 @@ a11y.category.cognitive        Cognitive
 a11y.category.vision           Vision
 a11y.category.hearing          Hearing
 a11y.larger_font.display_name           Larger font size
-a11y.larger_font.description            Draw the text of HERCULAN's own menus and windows at a larger size. The game's original screens are unchanged.
+a11y.larger_font.description            Draw the text of HercWorks's own menus and windows at a larger size. The game's original screens are unchanged.
 a11y.disable_damage_flash.display_name  Disable fullscreen flash
 a11y.disable_damage_flash.description   When your cockpit takes a hit, the screen no longer flashes red.
 a11y.disable_damage_shake.display_name  Disable camera shake
 a11y.disable_damage_shake.description   When your cockpit takes a hit, the screen no longer shakes.
 a11y.disable_lift_jolt.display_name     Disable lift jolt
 a11y.disable_lift_jolt.description      When the lift brings your HERC to the surface at the start of a mission, the screen no longer shakes as it stops.
-install_prompt.window_title    HERCULAN Engine — Find Earthsiege 2
-install_prompt.message         HERCULAN could not find Earthsiege 2. Choose the Earthsiege 2 folder: the one that holds the {0} folder.
+install_prompt.window_title    HercWorks Engine — Find Earthsiege 2
+install_prompt.message         HercWorks could not find Earthsiege 2. Choose the Earthsiege 2 folder: the one that holds the {0} folder.
 install_prompt.path_hint       Earthsiege 2 folder
 install_prompt.browse          Browse...
 install_prompt.picker_title    Choose the Earthsiege 2 folder
@@ -202,29 +204,29 @@ install_prompt.not_an_install  {0} is not an Earthsiege 2 folder: it has no {1} 
 install_prompt.on_disc         The CD cannot be used as the install location because save files cannot be written to the CD.
 install_prompt.back            Back
 install_prompt.other_game      {0} is a Metaltech: Earthsiege folder, not an Earthsiege 2 folder.
-es1_install_prompt.window_title HERCULAN Engine — Find Metaltech: Earthsiege
-es1_install_prompt.message     HERCULAN could not find Metaltech: Earthsiege. Choose the Metaltech: Earthsiege folder: the one that holds the {0} folder and {1} or {2}.
+es1_install_prompt.window_title HercWorks Engine — Find Metaltech: Earthsiege
+es1_install_prompt.message     HercWorks could not find Metaltech: Earthsiege. Choose the Metaltech: Earthsiege folder: the one that holds the {0} folder and {1} or {2}.
 es1_install_prompt.path_hint   Metaltech: Earthsiege folder
 es1_install_prompt.picker_title Choose the Metaltech: Earthsiege folder
 es1_install_prompt.accept      Use This Folder
 es1_install_prompt.no_path     Type or paste the path to the Metaltech: Earthsiege folder.
 es1_install_prompt.not_an_install {0} is not a Metaltech: Earthsiege folder: it has no {1} folder in it.
 es1_install_prompt.other_game  {0} is not a Metaltech: Earthsiege folder: it has neither {1} nor {2} in it.
-es1_install_prompt.expansion   {0} has the Earthsiege Battleset 1 expansion installed: its VOL folder holds {1}. HERCULAN does not run the expansion yet. Choose a Metaltech: Earthsiege folder without it.
-chooser.window_title           HERCULAN Engine — Choose a Game
+es1_install_prompt.expansion   {0} has the Earthsiege Battleset 1 expansion installed: its VOL folder holds {1}. HercWorks does not run the expansion yet. Choose a Metaltech: Earthsiege folder without it.
+chooser.window_title           HercWorks Engine — Choose a Game
 chooser.message                Which game do you want to play?
-chooser.not_found              HERCULAN has not found this game. Choose it to pick its folder.
+chooser.not_found              HercWorks has not found this game. Choose it to pick its folder.
 chooser.dont_ask               Don't ask again
 game.earthsiege2               Earthsiege 2
 game.earthsiege1               Metaltech: Earthsiege
-mission_load.window_title      HERCULAN Engine — Error
+mission_load.window_title      HercWorks Engine — Error
 mission_load.missing_file      The mission cannot start: {0} is missing. Start the mission from the menus, which write this file.
 save.auto_name                 {0} {1} Mission {2}
 save.auto_save_name            AUTO SAVE {0}
-crash.window_title            HERCULAN Engine — Error
-crash.message                 HERCULAN stopped because of an error: {0} The details are in {1}.
+crash.window_title            HercWorks Engine — Error
+crash.message                 HercWorks stopped because of an error: {0} The details are in {1}.
 error.title                    Error
-error.window_title             HERCULAN Engine — Error
+error.window_title             HercWorks Engine — Error
 error.new_career               The new game could not be started.
 error.mission_load             The mission could not be loaded.
 error.slot_load                The saved game could not be loaded.
@@ -270,9 +272,9 @@ custom_missions.play_failed    {0} could not be played.
 custom_missions.cannot_play    It cannot be played: {0}
 custom_missions.bundle_file    Mission bundle {0}
 custom_missions.loose_file     Mission file {0}
-custom_missions.included_file  Mission bundle that comes with HERCULAN: {0}
+custom_missions.included_file  Mission bundle that comes with HercWorks: {0}
 custom_missions.included       (included)
-custom_missions.cannot_delete_included This mission comes with HERCULAN and cannot be deleted.
+custom_missions.cannot_delete_included This mission comes with HercWorks and cannot be deleted.
 custom_missions.empty          There are no custom missions in {0}. The list shows each mission the mission editor saves there, and each .hcm mission bundle there. Import... adds a bundle.
 multiplayer.title              Multiplayer
 multiplayer.blurb              Host a LAN session, or join one by IP. Joiners fly the host's squadmates. Everyone needs the same Earthsiege 2 install.
@@ -296,7 +298,7 @@ about.title                    About
 about.license                  License
 manual.loading                 Opening the on-line manual…
 welcome.title                  Welcome
-welcome.message                Welcome to the HERCULAN Engine! HERCULAN includes a variety of optional tweaks to customize your play experience. To access HERCULAN's menu bar, press Shift-Esc at any time.
+welcome.message                Welcome to the HercWorks Engine! HercWorks includes a variety of optional tweaks to customize your play experience. To access the HercWorks menu bar, press Shift-Esc at any time.
 welcome.view_tweaks            View Tweaks
 settings.title                 Settings
 settings.folders               Earthsiege 2 folders
@@ -306,14 +308,14 @@ settings.install_from_disc     Install from a Disc or Image...
 settings.disc_folder           Disc folder (data\drive.cfg)
 settings.no_disc               None: data\drive.cfg is missing or empty
 settings.image_overrides       Not used while a disc image is set.
-settings.disc_image            Disc image (HERCULAN only)
+settings.disc_image            Disc image (HercWorks only)
 settings.no_disc_image         None
 settings.change                Change...
 settings.remove                Remove
 settings.in_mission            Return to the front end to change this.
 settings.languages             Languages
 settings.game_language         Game language
-settings.interface_language    HERCULAN UI language
+settings.interface_language    HercWorks UI language
 settings.write_failed          Could not write {0}: {1}
 settings.display               Display
 settings.full_screen           Fullscreen
@@ -328,25 +330,25 @@ settings.up_to_date            You have the latest release, {0}.
 settings.update_check_failed   Could not check for updates: {0}
 es1_settings.folders           Metaltech: Earthsiege folders
 es1_settings.install_message   Choose the Metaltech: Earthsiege folder: the one that holds the {0} folder and {1} or {2}. The game restarts on the new install.
-es1_settings.disc              Disc (HERCULAN only)
+es1_settings.disc              Disc (HercWorks only)
 es1_settings.disc_note         The game plays its movies from the disc.
 es1_settings.alt_drive_overrides Not used while the {0} environment variable is set.
 es1_settings.choose_disc_folder Choose Folder...
 es1_settings.choose_disc_image Choose Image...
 es1_settings.save_failed       Could not save the disc in {0}.
 es1_settings.language          Language
-es1_disc_prompt.message        Choose the Metaltech: Earthsiege disc folder, such as the CD drive or a copy of the disc. HERCULAN keeps it, not the install, and the game restarts.
+es1_disc_prompt.message        Choose the Metaltech: Earthsiege disc folder, such as the CD drive or a copy of the disc. HercWorks keeps it, not the install, and the game restarts.
 es1_disc_prompt.path_hint      Disc folder
 es1_disc_prompt.picker_title   Choose the Metaltech: Earthsiege disc folder
 es1_disc_prompt.accept         Use This Folder
 es1_disc_prompt.no_path        Type or paste the path to the disc folder.
-es1_image_prompt.message       Choose a Metaltech: Earthsiege disc image (.iso, .bin or .cue). HERCULAN reads the disc from it and keeps it, not the install, and the game restarts.
+es1_image_prompt.message       Choose a Metaltech: Earthsiege disc image (.iso, .bin or .cue). HercWorks reads the disc from it and keeps it, not the install, and the game restarts.
 es1_image_prompt.path_hint     Disc image
 es1_image_prompt.picker_title  Choose a Metaltech: Earthsiege disc image
 es1_image_prompt.accept        Use This Image
 es1_image_prompt.no_path       Type or paste the path to the disc image.
-es1_disc_needed.window_title   HERCULAN Engine — Metaltech: Earthsiege Disc
-es1_disc_needed.message        The Metaltech: Earthsiege install in {0} is a minimum or medium one, which leaves the game's programs and some of its archives on the disc. Choose the disc: the CD drive, a copy of the disc, or a disc image (.iso, .bin or .cue). HERCULAN keeps it for the next start.
+es1_disc_needed.window_title   HercWorks Engine — Metaltech: Earthsiege Disc
+es1_disc_needed.message        The Metaltech: Earthsiege install in {0} is a minimum or medium one, which leaves the game's programs and some of its archives on the disc. Choose the disc: the CD drive, a copy of the disc, or a disc image (.iso, .bin or .cue). HercWorks keeps it for the next start.
 es1_disc_needed.path_hint      Disc folder or image
 es1_disc_needed.picker_title   Choose the Metaltech: Earthsiege disc folder
 es1_disc_needed.accept         Use This Disc
@@ -361,7 +363,7 @@ es1_disc.missing               {0} does not exist.
 es1_disc.unreadable            {0} cannot be read as a disc image: {1}
 es1_disc.not_es1               {0} is not a Metaltech: Earthsiege disc: it has no {1} or no {2}.
 update.title                   Update Available
-update.message                 HERCULAN {0} is available. You have {1}.
+update.message                 HercWorks {0} is available. You have {1}.
 update.view_release            View Release
 controller.title               Controller
 controller.device              Device
@@ -390,7 +392,7 @@ controller.axis                Axis {0}
 controller.axis_direction      Axis {0} {1}
 controller.named_axis_direction  {0} {1}
 controller.button              Button {0}
-controller.menu_bar_input      {0} is used to open the HERCULAN menu bar and cannot be rebound.
+controller.menu_bar_input      {0} is used to open the HercWorks menu bar and cannot be rebound.
 controller.dpad                D-pad {0}
 controller.ps_cross            Cross
 controller.ps_circle           Circle
@@ -410,7 +412,7 @@ controller.rudder              Rudder
 controller.hat_row             Hat
 controller.button_row          BUTTON {0}
 controller.radar_toggle        Radar toggle
-controller.radar_toggle_tip    Switches the radar between active and passive, as R does. This control is HERCULAN's own: the original game has no button for it, and the CONTROLS panel does not show it.
+controller.radar_toggle_tip    Switches the radar between active and passive, as R does. This control is HercWorks's own: the original game has no button for it, and the CONTROLS panel does not show it.
 controller.also_drives         This input also drives {0}.
 controller.unmapped            None
 controller.detect              Detect
@@ -625,7 +627,7 @@ keys.section.command_display   On the command display
 keys.section.damage_detail     On the damage detail
 keys.section.outside_view      In the outside view
 keys.section.panels            Panels and the game
-keys.section.herculan          HERCULAN's own keys
+keys.section.herculan          HercWorks's own keys
 keys.row.throttle              Throttle forward and back. Holding the back key takes the throttle through zero into reverse.
 keys.row.steer                 Steer left and right.
 keys.row.all_stop              All stop.
@@ -696,7 +698,7 @@ keys.row.panel_next            On a panel, select the next button, back to the f
 keys.row.full_screen           Switch between full screen and a window.
 keys.row.leave_full_screen     Leave full screen for a window.
 keys.row.stop_tape             Stop an input tape that is playing back.
-keys.row.menu_bar              Raise HERCULAN's menu bar; press again to back out of it.
+keys.row.menu_bar              Raise HercWorks's menu bar; press again to back out of it.
 keys.row.menu_back             While the menu bar or one of its windows is up, back out of it.
 keys.row.copy_frame            While full screen, copy the frame to the clipboard.
 keys.row.es1_turret_full_speed  Twist or pitch the turret at full speed. The turret keys alone move it at a quarter of that.
@@ -742,7 +744,7 @@ disc_prompt.no_path            Type or paste the path to the disc folder.
 disc_prompt.missing            {0} does not exist.
 disc_prompt.whitespace         {0} has a space in it, and the original game reads {1} only up to the first space.
 disc_prompt.not_latin1         {0} has characters the original game cannot read from {1}.
-image_prompt.message           Choose an Earthsiege 2 disc image (.iso, .bin or .cue). HERCULAN reads the disc from it in place of the disc folder. It is written to a line of the install's data\{0} that the original game does not read, and the front end restarts.
+image_prompt.message           Choose an Earthsiege 2 disc image (.iso, .bin or .cue). HercWorks reads the disc from it in place of the disc folder. It is written to a line of the install's data\{0} that the original game does not read, and the front end restarts.
 image_prompt.path_hint         Disc image
 image_prompt.picker_title      Choose an Earthsiege 2 disc image
 image_prompt.accept            Use This Image
@@ -750,7 +752,7 @@ image_prompt.no_path           Type or paste the path to the disc image.
 image_prompt.missing           {0} does not exist.
 image_prompt.unreadable        {0} cannot be read as a disc image: {1}
 image_prompt.not_es2           {0} is not an Earthsiege 2 disc: it has no game archives or no intro movie.
-install.window_title           HERCULAN Engine — Install Earthsiege 2
+install.window_title           HercWorks Engine — Install Earthsiege 2
 install.title                  Install from a Disc or Image
 install.message                Install Earthsiege 2 from a retail disc into a new folder, copying what the original installer copies. The disc can be a CD drive, a copy of the disc, or a disc image (.iso, .bin or .cue). Nothing on the disc is run.
 install.source                 Disc
@@ -783,14 +785,14 @@ install.destination_file       {0} is a file.
 install.destination_not_empty  {0} is not empty.
 install.destination_inside_disc  {0} is inside the disc folder.
 install.no_space               The install needs {0:N0} MB, but only {1:N0} MB are free there.
-install.note                   The original game's programs are copied too, but they will not run from this install: HERCULAN leaves out the video codecs, DirectX and the rest of the system setup the original installer did, and the original game cannot read a disc image. Play this install with HERCULAN.
+install.note                   The original game's programs are copied too, but they will not run from this install: HercWorks leaves out the video codecs, DirectX and the rest of the system setup the original installer did, and the original game cannot read a disc image. Play this install with HercWorks.
 install.install                Install
 install.copying                Copying {0} ({1} of {2})
 install.cancelled              The install was cancelled, and what it had copied was removed.
 install.failed                 The install failed, and what it had copied was removed: {0}
 install.done                   Earthsiege 2 is installed in {0}.
 install.use                    Use This Install
-es1_install.window_title       HERCULAN Engine — Install Metaltech: Earthsiege
+es1_install.window_title       HercWorks Engine — Install Metaltech: Earthsiege
 es1_install.message            Install Metaltech: Earthsiege from its CD into a new folder, in one of the three sizes the original installer offers. The disc can be a CD drive, a copy of the disc, or a disc image (.iso, .bin or .cue). Nothing on the disc is run.
 es1_install.picker_folder_title Choose the Metaltech: Earthsiege disc folder
 es1_install.picker_image_title Choose a Metaltech: Earthsiege disc image
@@ -798,5 +800,5 @@ es1_install.not_es1            {0} is not a Metaltech: Earthsiege disc: it has n
 es1_install.found              Metaltech: Earthsiege
 es1_install.size_full          Full ({0:N0} MB)
 es1_install.size_note          The minimum and medium sizes leave the game's programs and some of its archives on the disc, so the game reads them from the disc or image whenever it runs: keep it where it is.
-es1_install.note               HERCULAN sets the sound up as a Sound Blaster 16 with FM music, the choice the original SOUNDSET program offers. It plays the movies from this disc, so keep the disc or image where it is, or choose another in Settings. The full size copies the original game's programs too. To run an install in DOS, mount it as drive C: and the CD as drive D:.
+es1_install.note               HercWorks sets the sound up as a Sound Blaster 16 with FM music, the choice the original SOUNDSET program offers. It plays the movies from this disc, so keep the disc or image where it is, or choose another in Settings. The full size copies the original game's programs too. To run an install in DOS, mount it as drive C: and the CD as drive D:.
 es1_install.done               Metaltech: Earthsiege is installed in {0}.

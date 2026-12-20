@@ -1,14 +1,16 @@
 # Builds a release from a version tag and attaches the zips to a draft GitHub Release.
-#   git tag v0.9.0
-#   git push origin v0.9.0
+#   git tag v3.0.0-beta.1
+#   git push origin v3.0.0-beta.1
 # The tag must match <Version> in Herculan/Directory.Build.props, so the number in the files and the number on
 # the release cannot drift apart. The release is created as a draft: review it on GitHub, then publish it. A version
-# with a label (2.0.0-alpha.1) is created as a pre-release.
+# with a label (3.0.0-beta.1) is created as a pre-release.
+# workflow_dispatch builds the same packages as artifacts and does not create a release.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -29,17 +31,21 @@ jobs:
           dotnet-version: 8.0.x
 
       - name: Publish engine
-        run: dotnet publish src/Herculan.Engine.Host -p:PublishProfile=linux-x64 -o ../out/HERCULAN
+        run: dotnet publish src/Herculan.Engine.Host -p:PublishProfile=linux-x64 -o ../out/HercWorks
 
       - name: Package
         working-directory: out
         run: |
-          v="${GITHUB_REF_NAME#v}"
-          cp ../LICENSE.txt ../README.MD HERCULAN
-          mkdir HERCULAN/Branding
-          cp ../Branding/README.md HERCULAN/Branding
-          chmod +x HERCULAN/Herculan
-          tar czf "HERCULAN-$v-linux-x64.tar.gz" HERCULAN
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            v="${GITHUB_REF_NAME#v}"
+          else
+            v="$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' ../Herculan/Directory.Build.props | head -n 1)"
+          fi
+          cp ../LICENSE.txt ../README.MD HercWorks
+          mkdir HercWorks/Branding
+          cp ../Branding/README.md HercWorks/Branding
+          chmod +x HercWorks/HercWorks
+          tar czf "HercWorks-$v-linux-x64.tar.gz" HercWorks
 
       - uses: actions/upload-artifact@v4
         with:
@@ -62,16 +68,17 @@ jobs:
       - name: Check tag matches Directory.Build.props
         id: version
         run: |
-          $tag = "${{ github.ref_name }}".TrimStart('v')
-          # The one Version element; .Project.PropertyGroup.Version gives one entry per PropertyGroup.
           $props = ([xml](Get-Content Directory.Build.props)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText.Trim()
-          if ($tag -ne $props) {
-            Write-Error "Tag $tag does not match <Version>$props</Version> in Herculan/Directory.Build.props."
-            exit 1
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}".TrimStart('v')
+            if ($tag -ne $props) {
+              Write-Error "Tag $tag does not match <Version>$props</Version> in Herculan/Directory.Build.props."
+              exit 1
+            }
           }
-          "version=$tag" >> $env:GITHUB_OUTPUT
-          # A labelled version (2.0.0-alpha.1) is a pre-release, which a full release's update check never offers.
-          "prerelease=$(if ($tag.Contains('-')) { '--prerelease' } else { '' })" >> $env:GITHUB_OUTPUT
+          "version=$props" >> $env:GITHUB_OUTPUT
+          # A labelled version (3.0.0-beta.1) is a pre-release, which a full release's update check never offers.
+          "prerelease=$(if ($props.Contains('-')) { '--prerelease' } else { '' })" >> $env:GITHUB_OUTPUT
 
       - name: Build
         run: |
@@ -84,7 +91,7 @@ jobs:
           dotnet test HercWorksMDK.sln -c Release --no-build
 
       - name: Publish engine
-        run: dotnet publish src/Herculan.Engine.Host -p:PublishProfile=win-x64 -o ../out/HERCULAN
+        run: dotnet publish src/Herculan.Engine.Host -p:PublishProfile=win-x64 -o ../out/HercWorks
 
       # No publish profile yet; these match the engine's win-x64 profile.
       - name: Publish toolkit
@@ -94,9 +101,8 @@ jobs:
         working-directory: out
         run: |
           $v = "${{ steps.version.outputs.version }}"
-          foreach ($app in "HERCULAN", "HercWorksCSharp") {
+          foreach ($app in "HercWorks", "HercWorksCSharp") {
             Copy-Item ../LICENSE.txt, ../README.MD $app
-            # LICENSE.txt points here for the terms of the logo and icon artwork.
             New-Item -ItemType Directory "$app/Branding" | Out-Null
             Copy-Item ../Branding/README.md "$app/Branding"
             Compress-Archive -Path "$app/*" -DestinationPath "$app-$v-win-x64.zip"
@@ -107,13 +113,24 @@ jobs:
           name: linux-x64
           path: out
 
+      - name: Upload workflow packages
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-and-linux-packages
+          path: |
+            out/HercWorks-${{ steps.version.outputs.version }}-win-x64.zip
+            out/HercWorksCSharp-${{ steps.version.outputs.version }}-win-x64.zip
+            out/HercWorks-${{ steps.version.outputs.version }}-linux-x64.tar.gz
+
       - name: Create draft release
+        if: github.ref_type == 'tag'
         working-directory: out
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh release create "${{ github.ref_name }}" --draft --generate-notes ${{ steps.version.outputs.prerelease }}
-          --title "HERCULAN ${{ steps.version.outputs.version }}"
-          "HERCULAN-${{ steps.version.outputs.version }}-win-x64.zip"
+          --title "HercWorks Engine ${{ steps.version.outputs.version }}"
+          "HercWorks-${{ steps.version.outputs.version }}-win-x64.zip"
           "HercWorksCSharp-${{ steps.version.outputs.version }}-win-x64.zip"
-          "HERCULAN-${{ steps.version.outputs.version }}-linux-x64.tar.gz"
+          "HercWorks-${{ steps.version.outputs.version }}-linux-x64.tar.gz"

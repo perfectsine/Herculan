@@ -19,7 +19,7 @@ public sealed class AboutWindow {
 	private const float PanelWidth = 520f;
 	private const float LicenseHeight = 200f;
 
-	private const string ProductName = "HERCULAN Engine";
+	private const string ProductName = "HercWorks Engine";
 	private const string LicenseResource = "LICENSE.txt";
 
 	/// <summary>The heading of <c>Herculan.Opl3</c>'s licence: the assembly's name and what it ports, names left untranslated.</summary>

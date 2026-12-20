@@ -119,7 +119,7 @@ internal static class OnlineManual {
 
 		string directory = Path.Combine(
 			Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create),
-			"HERCULAN", "manual");
+			"HercWorks", "manual");
 		Directory.CreateDirectory(directory);
 		string page = Path.Combine(directory, folder + ".html");
 		File.WriteAllText(page, HelpHtmlWriter.Write(help, code, Readme(CaseInsensitivePath.Combine(installRoot, folder, ReadmeName))));

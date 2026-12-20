@@ -42,10 +42,10 @@ public static partial class ReleaseCheck {
 	/// GitHub's list of HERCULAN's releases, newest first. Ten reach back past any run of pre-releases to the last full
 	/// release.
 	/// </summary>
-	public const string ReleasesUrl = "https://api.github.com/repos/kevinfoley/Herculan/releases?per_page=10";
+	public const string ReleasesUrl = "https://api.github.com/repos/perfectsine/Herculan/releases?per_page=10";
 
 	/// <summary>The repository's releases page; each release's own page is <c>tag/&lt;tag&gt;</c> under it.</summary>
-	public const string ReleasesPage = "https://github.com/kevinfoley/Herculan/releases/";
+	public const string ReleasesPage = "https://github.com/perfectsine/Herculan/releases/";
 
 	/// <summary>How long the request may take, connection included, before the check counts as failed.</summary>
 	public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
@@ -126,7 +126,7 @@ public static partial class ReleaseCheck {
 		if (_client == null) {
 			var client = new HttpClient { Timeout = Timeout, MaxResponseContentBufferSize = MaxResponseBytes };
 			// GitHub refuses a request without a User-Agent.
-			client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("HERCULAN", current.ToString()));
+			client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("HercWorks", current.ToString()));
 			client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
 			if (Interlocked.CompareExchange(ref _client, client, null) != null) {
 				client.Dispose();

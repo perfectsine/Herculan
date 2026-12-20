@@ -23,7 +23,7 @@ static class HostLog {
 	// the player's profile the way the settings beside it in the roaming folder do.
 	private static readonly string LogFolder = Path.Combine(
 		Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
-		"Herculan");
+		"HercWorks");
 
 	// Where older builds wrote the logs, with the settings. Whatever is left there is moved into LogFolder.
 	private static readonly string LegacyLogFolder = UserConfig.Folder;
@@ -64,8 +64,8 @@ static class HostLog {
 			string detail = e.ExceptionObject.ToString() ?? "";
 			Console.Error.WriteLine(detail);
 			string message = e.ExceptionObject is Exception ex ? ex.Message : detail;
-			NativeAlert.ShowError(Text("crash.window_title", "HERCULAN Engine — Error"),
-				string.Format(Text("crash.message", "HERCULAN stopped because of an error: {0} The details are in {1}."),
+			NativeAlert.ShowError(Text("crash.window_title", "HercWorks Engine — Error"),
+				string.Format(Text("crash.message", "HercWorks stopped because of an error: {0} The details are in {1}."),
 					message, LogPath), writeToError: false);
 		};
 	}
@@ -78,7 +78,7 @@ static class HostLog {
 		if (HasConsole) {
 			Console.Error.WriteLine(message);
 		} else {
-			NativeAlert.ShowError(Text("crash.window_title", "HERCULAN Engine — Error"), message);
+			NativeAlert.ShowError(Text("crash.window_title", "HercWorks Engine — Error"), message);
 		}
 	}
 

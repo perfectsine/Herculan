@@ -90,7 +90,7 @@ public static class UpdateChecks {
 	}
 
 	private static string Describe(ReleaseCheckResult result) => result.Status switch {
-		ReleaseCheckStatus.NewerAvailable => $"Update check: HERCULAN {result.Latest} is available; this is {Current}.",
+		ReleaseCheckStatus.NewerAvailable => $"Update check: HercWorks {result.Latest} is available; this is {Current}.",
 		ReleaseCheckStatus.UpToDate => $"Update check: this is the latest release ({Current}).",
 		_ => $"Update check failed: {result.Error}.",
 	};

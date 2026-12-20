@@ -7,12 +7,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Herculan.Engine.Host</RootNamespace>
-    <AssemblyName>Herculan</AssemblyName>
+    <AssemblyName>HercWorks</AssemblyName>
     <!-- Workstation GC, concurrent: a game frame wants short pauses, not the throughput of server GC. -->
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <!-- The name Windows shows in Explorer's file properties and Task Manager. -->
-    <AssemblyTitle>HERCULAN Engine</AssemblyTitle>
+    <AssemblyTitle>HercWorks Engine</AssemblyTitle>
     <!-- The icon Explorer and shortcuts show for the exe. The artwork is not MIT-licensed; see Branding/README.md. -->
     <ApplicationIcon>..\..\..\Branding\HE Icon.ico</ApplicationIcon>
   </PropertyGroup>

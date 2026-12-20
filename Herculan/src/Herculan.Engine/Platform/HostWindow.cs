@@ -48,7 +48,7 @@ public sealed class HostWindow : IDisposable {
 			// the window. Maximized after showing rather than here, since a hidden window's maximize is reported as
 			// a plain resize and would be taken for the restored size.
 			IsVisible = false,
-			Title = "HERCULAN Engine",
+			Title = "HercWorks Engine",
 			// Swaps wait for the display's vertical blank, so a frame never tears and the loop runs at the refresh
 			// rate rather than as fast as it can.
 			VSync = true,

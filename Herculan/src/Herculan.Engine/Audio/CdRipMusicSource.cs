@@ -46,7 +46,7 @@ public sealed class CdRipMusicSource : MusicSourceBase {
 	public static string DefaultCacheRoot => Path.Combine(
 		Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
 			Environment.SpecialFolderOption.DoNotVerify),
-		"Herculan", "cd-audio");
+		"HercWorks", "cd-audio");
 
 	private readonly string _device;
 	private readonly string _drive;

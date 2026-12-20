@@ -343,7 +343,7 @@ internal sealed class MissionSaving {
 		string name = _request!.Name;
 		bool withText = _mission!.Source.Text != null;
 		string files = Relative(SavedMissions.MissionPath(_installRoot, name)) + (withText ? $" and {Relative(TextPath(name))}" : "");
-		string replaced = InArchive(name) ? $"the archive's {name}" : $"the {name} that comes with HERCULAN";
+		string replaced = InArchive(name) ? $"the archive's {name}" : $"the {name} that comes with HercWorks";
 		ImGui.TextWrapped($"Saving writes {files} into the install, which the game then loads instead of {replaced}; "
 			+ $"delete {(withText ? "them" : "it")} to go back.");
 		Spacer();
@@ -365,7 +365,7 @@ internal sealed class MissionSaving {
 	public string? WhyNotNewName(string name) =>
 		SavedMissions.WhyNotName(name)
 		?? (InArchive(name) ? $"The archives already have a mission named {name}. Choose another name."
-			: Included(name) ? $"HERCULAN already comes with a mission named {name}. Choose another name."
+			: Included(name) ? $"HercWorks already comes with a mission named {name}. Choose another name."
 			: null);
 
 	/// <summary>Whether the install already has a saved mission of a name, so that saving under that name replaces its files.</summary>

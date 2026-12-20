@@ -100,7 +100,7 @@ static class SimulatorStartup {
 			return null;
 		}
 
-		Console.WriteLine($"HERCULAN Engine — loading {scriptPath} from {installRoot}");
+		Console.WriteLine($"HercWorks Engine — loading {scriptPath} from {installRoot}");
 
 		var disc = session.Disc;
 		var content = GameInstall.MountSimulator(installRoot, disc);

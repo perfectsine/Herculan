@@ -253,7 +253,7 @@ public sealed class ShellHost : IDisposable {
 		_multiplayer = new MultiplayerWindow(session.Localization, installRoot);
 		var menus = new ShellMenus(session, dataDirectory, () => _outcome.ExitCode = SettingsRestartCode,
 			() => _outcome.ExitCode = EditorExitCode, _customMissions, _multiplayer);
-		_window = new FrontEndWindow(window, "HERCULAN Engine — shell", screenshotPath, session.ImGuiFontPath,
+		_window = new FrontEndWindow(window, "HercWorks Engine — shell", screenshotPath, session.ImGuiFontPath,
 			session.ImGuiItalicFontPath, dataDirectory, menus);
 
 		// A step that fails says so to the player, what failed over why.
