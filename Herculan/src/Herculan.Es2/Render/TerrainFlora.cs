@@ -114,12 +114,14 @@ public static class TerrainFlora {
 	public const int MinGroundNormalZ = 0x5aa;
 
 	/// <summary>
-	/// The folder replacement cards are read from: <c>{install}\ENHANCED\flora\{bank}</c>.
+	/// The folder replacement cards are read from: <c>ENHANCED\flora\{bank}</c> beside the
+	/// executable, or under the install. See <see cref="EnhancedAssets"/>.
 	/// </summary>
 	/// <param name="installRoot">The install folder.</param>
 	/// <param name="bankName">The theater bank's base name.</param>
 	public static string ReplacementFolder(string installRoot, string bankName) =>
-		Path.Combine(installRoot, "ENHANCED", "flora", bankName);
+		EnhancedAssets.FindDirectory(installRoot, "flora", bankName)
+			?? Path.Combine(installRoot, EnhancedAssets.FolderName, "flora", bankName);
 
 	/// <summary>
 	/// Scatters the theater's plants over open ground. The Moon theater grows nothing.
@@ -327,11 +329,12 @@ public static class TerrainFlora {
 	}
 
 	private static byte[]? LoadReplacement(string? installRoot, string bankName, int species) {
-		if (string.IsNullOrEmpty(installRoot)) {
+		string? folder = EnhancedAssets.FindDirectory(installRoot, "flora", bankName);
+		if (folder == null) {
 			return null;
 		}
 
-		string path = Path.Combine(ReplacementFolder(installRoot, bankName), $"{species:00}.png");
+		string path = Path.Combine(folder, $"{species:00}.png");
 		if (!File.Exists(path)) {
 			return null;
 		}

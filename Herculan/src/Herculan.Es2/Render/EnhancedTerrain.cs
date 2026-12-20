@@ -8,9 +8,9 @@ namespace Herculan.Es2.Render;
 ///
 /// <para>The vanilla bank stays the original's 256-texel indexed frames. This atlas follows that
 /// bank's packing, scaled up, so a mesh built against the vanilla UVs can sample either texture.
-/// Frames come from <c>ENHANCED\terrain\{bank}\{nn}.png</c> under the install when those files
-/// exist; any missing frame is the original RGB, enlarged in memory with a wrap-aware filter so
-/// the tiles still meet. Nothing is written into the install.</para>
+/// Frames come from <c>ENHANCED\terrain\{bank}\{nn}.png</c> beside the executable, or under the
+/// install when the build has no pack; any missing frame is the original RGB, enlarged in memory
+/// with a wrap-aware filter so the tiles still meet. Nothing is written into the install.</para>
 ///
 /// <para>This is HERCULAN's own path, not a retail feature. Heightmaps and the simulation are
 /// unchanged.</para>
@@ -56,13 +56,14 @@ public static class EnhancedTerrain {
 	}
 
 	/// <summary>
-	/// The folder a bank's replacement frames are read from:
-	/// <c>{install}\ENHANCED\terrain\{bank}</c>.
+	/// The folder a bank's replacement frames are read from: <c>ENHANCED\terrain\{bank}</c> beside
+	/// the executable, or under the install. See <see cref="EnhancedAssets"/>.
 	/// </summary>
 	/// <param name="installRoot">The install folder.</param>
 	/// <param name="bankName">The theater bank's base name.</param>
 	public static string ReplacementFolder(string installRoot, string bankName) =>
-		Path.Combine(installRoot, "ENHANCED", "terrain", bankName);
+		EnhancedAssets.FindDirectory(installRoot, "terrain", bankName)
+			?? Path.Combine(installRoot, EnhancedAssets.FolderName, "terrain", bankName);
 
 	/// <summary>
 	/// Enlarges an RGBA8 image with a wrap-aware Catmull-Rom filter, so a tileable terrain frame

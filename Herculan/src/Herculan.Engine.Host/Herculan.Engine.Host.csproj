@@ -72,4 +72,10 @@
     <None Update="Localization\*.lang" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The enhanced-graphics pack travels beside the executable. Single-file publish keeps it loose
+       so the engine can read the PNGs and glTF files at runtime (EnhancedAssets). -->
+  <ItemGroup>
+    <None Include="..\..\ENHANCED\**\*" Link="ENHANCED\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
 </Project>

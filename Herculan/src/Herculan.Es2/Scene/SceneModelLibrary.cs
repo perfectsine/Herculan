@@ -388,8 +388,9 @@ public sealed class SceneModelLibrary {
 		LoadMechShape(mechName)?.Roots is { Count: > 0 } roots && roots[0] is TSBasePart root ? root.Radius : 0;
 
 	/// <summary>
-	/// The remesh for <paramref name="mechName"/> when the enhanced-HERCs tweak is on and the
-	/// install holds <c>ENHANCED\hercs\{name}\{name}.gltf</c>. Null falls back to the retail DTS.
+	/// The remesh for <paramref name="mechName"/> when the enhanced-HERCs tweak is on and
+	/// <c>ENHANCED\hercs\{name}\{name}.gltf</c> is beside the executable or under the install.
+	/// Null falls back to the retail DTS.
 	/// The remesh is drawn at every distance; retail crude roots stay unused while it is loaded.
 	/// </summary>
 	private SceneModel? EnhancedHerc(string mechName) {
@@ -538,10 +539,9 @@ public sealed class SceneModelLibrary {
 			// polys and index 0 is a colour in them, not a hole.
 			if (Build(MechWeaponLibraryName, shapeIndex, MechWeaponBankName, cellFrame: cell,
 					leveled: true) is { } model) {
-				cells.Add(Herculan.Engine.Settings.TweakSettings.Current.GetSettingValue(
-						Settings.Es2TweakSettingDefinitions.EnhancedHercs)
-					? EnhancedWeapon(model)
-					: model);
+				// Fitted guns keep the retail palette path. Remesh lighting treats those small
+				// stamps as RGB albedo and bumps them from luminance, which speckles the weapon.
+				cells.Add(model);
 			}
 		}
 
@@ -555,22 +555,6 @@ public sealed class SceneModelLibrary {
 	/// </summary>
 	public int MechWeaponCellCount(int shapeIndex) =>
 		Root(MechWeaponLibraryName, shapeIndex) is { } root ? DtsMeshBuilder.CellFrameCount(root) : 0;
-
-	/// <summary>
-	/// The remesh of a fitted gun, cached under its own key so the mission upload sees it.
-	/// <see cref="Render.EnhancedWeapons.Enhance"/> changes the key, and
-	/// <see cref="Models"/> is what <c>SceneUploads</c> walks.
-	/// </summary>
-	private SceneModel EnhancedWeapon(SceneModel model) {
-		string key = model.Key + "+enhanced";
-		if (_models.TryGetValue(key, out var cached) && cached != null) {
-			return cached;
-		}
-
-		var enhanced = Render.EnhancedWeapons.Enhance(model);
-		_models[key] = enhanced;
-		return enhanced;
-	}
 
 	/// <summary>The shape file <c>WeaponModels_LoadShapeChunks</c> (<c>0040f998</c>) opens, by the literal name <c>mechwpns</c>.</summary>
 	public const string MechWeaponLibraryName = "MECHWPNS.DTS";

@@ -18,7 +18,7 @@ using Xunit;
 namespace Herculan.Engine.Tests;
 
 /// <summary>
-/// The enhanced-HERC remesh path: the tweak defaults off, a missing file falls back to the retail
+/// The enhanced-HERC remesh path: the tweak defaults on, a missing file falls back to the retail
 /// DTS, and a reference glTF keeps each chassis' retail nodes, damage cells, camera part and
 /// hardpoint markers.
 /// </summary>
@@ -36,8 +36,8 @@ public sealed class EnhancedHercTests : IDisposable {
 	}
 
 	[Fact]
-	public void TheTweakDefaultsOff() {
-		Assert.False(Es2TweakSettingDefinitions.EnhancedHercs.DefaultValue);
+	public void TheTweakDefaultsOn() {
+		Assert.True(Es2TweakSettingDefinitions.EnhancedHercs.DefaultValue);
 	}
 
 	[Theory]
@@ -48,14 +48,7 @@ public sealed class EnhancedHercTests : IDisposable {
 			return;
 		}
 
-		string placed = EnhancedHercs.Folder(install, mechName);
-		string hidden = Path.Combine(_folder, "hidden-remesh");
-		bool existed = Directory.Exists(placed);
-		if (existed) {
-			CopyFolder(placed, hidden);
-			Directory.Delete(placed, recursive: true);
-		}
-
+		var hidden = HideRemeshes(install, mechName);
 		try {
 			TweakSettings.Current.SetSettingValue(Es2TweakSettingDefinitions.EnhancedHercs, true);
 			var theater = TheaterDescriptor.LoadByWorldIndex(content, 0);
@@ -66,9 +59,7 @@ public sealed class EnhancedHercTests : IDisposable {
 			Assert.StartsWith("dts\\", model.Key, StringComparison.OrdinalIgnoreCase);
 			Assert.NotEmpty(model.Segments);
 		} finally {
-			if (existed) {
-				CopyFolder(hidden, placed);
-			}
+			RestoreRemeshes(hidden);
 		}
 	}
 
@@ -87,6 +78,7 @@ public sealed class EnhancedHercTests : IDisposable {
 			return;
 		}
 
+		TweakSettings.Current.SetSettingValue(Es2TweakSettingDefinitions.EnhancedHercs, false);
 		var model = library.Mech(mechName);
 		Assert.NotNull(model);
 		Assert.False(model.EnhancedMesh);
@@ -201,7 +193,7 @@ public sealed class EnhancedHercTests : IDisposable {
 	}
 
 	[Fact]
-	public void EnhancedWeaponModelsStayInTheLibraryUploadSet() {
+	public void FittedWeaponsKeepTheRetailPalettePath() {
 		if (!TryOutlaw(out _, out var library, out _)) {
 			return;
 		}
@@ -210,8 +202,8 @@ public sealed class EnhancedHercTests : IDisposable {
 		var cells = library.MechWeapon(0);
 		Assert.NotEmpty(cells);
 		Assert.All(cells, cell => {
-			Assert.True(cell.EnhancedMesh);
-			Assert.EndsWith("+enhanced", cell.Key);
+			Assert.False(cell.EnhancedMesh);
+			Assert.DoesNotContain("+enhanced", cell.Key);
 			Assert.Contains(library.Models, model => model.Key == cell.Key);
 		});
 	}
@@ -225,11 +217,19 @@ public sealed class EnhancedHercTests : IDisposable {
 			return;
 		}
 
-		string placed = EnhancedHercs.Folder(install, mechName);
+		string placed = Path.Combine(install, EnhancedAssets.FolderName, "hercs", mechName);
 		string backup = Path.Combine(_folder, "install-backup");
 		bool existed = Directory.Exists(placed);
 		if (existed) {
 			CopyFolder(placed, backup);
+		}
+
+		string besideExe = Path.Combine(AppContext.BaseDirectory, EnhancedAssets.FolderName, "hercs", mechName);
+		string besideBackup = Path.Combine(_folder, "beside-exe-backup");
+		bool besideExisted = Directory.Exists(besideExe);
+		if (besideExisted) {
+			CopyFolder(besideExe, besideBackup);
+			Directory.Delete(besideExe, recursive: true);
 		}
 
 		try {
@@ -254,6 +254,10 @@ public sealed class EnhancedHercTests : IDisposable {
 			if (existed) {
 				CopyFolder(backup, placed);
 			}
+
+			if (besideExisted) {
+				CopyFolder(besideBackup, besideExe);
+			}
 		}
 	}
 
@@ -264,8 +268,31 @@ public sealed class EnhancedHercTests : IDisposable {
 		}
 	}
 
+	private List<(string Original, string Hidden)> HideRemeshes(string install, string mechName) {
+		var hidden = new List<(string Original, string Hidden)>();
+		foreach (string root in new[] { AppContext.BaseDirectory, install }) {
+			string folder = Path.Combine(root, EnhancedAssets.FolderName, "hercs", mechName);
+			if (!Directory.Exists(folder)) {
+				continue;
+			}
+
+			string backup = Path.Combine(_folder, "hidden-remesh", hidden.Count.ToString(), mechName);
+			CopyFolder(folder, backup);
+			Directory.Delete(folder, recursive: true);
+			hidden.Add((folder, backup));
+		}
+
+		return hidden;
+	}
+
+	private static void RestoreRemeshes(List<(string Original, string Hidden)> hidden) {
+		foreach (var (original, backup) in hidden) {
+			CopyFolder(backup, original);
+		}
+	}
+
 	private void Place(string referenceGltf, string installRoot, string mechName) {
-		string folder = EnhancedHercs.Folder(installRoot, mechName);
+		string folder = Path.Combine(installRoot, EnhancedAssets.FolderName, "hercs", mechName);
 		Directory.CreateDirectory(folder);
 		foreach (string file in Directory.GetFiles(Path.GetDirectoryName(referenceGltf)!)) {
 			File.Copy(file, Path.Combine(folder, Path.GetFileName(file)), overwrite: true);

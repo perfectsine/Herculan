@@ -170,25 +170,27 @@ public static class Es2TweakSettingDefinitions {
 	/// Draw the mission terrain from a higher-resolution RGB atlas, sampled with bilinear filtering
 	/// and lit from the baked shade byte. Off, the terrain is the original's 256-texel indexed
 	/// frames, point-sampled through the theater ramp. Replacement frames, when present, are read
-	/// from <c>ENHANCED\terrain\{bank}\{nn}.png</c> under the install; otherwise the original frames
+	/// from <c>ENHANCED\terrain\{bank}\{nn}.png</c> beside the executable or under the install; otherwise the original frames
 	/// are upscaled in memory. Heightmaps and the simulation stay as they are. See
 	/// <see cref="Render.EnhancedTerrain"/>.
 	/// </summary>
-	public static readonly TweakSettingDefinition<bool> EnhancedTerrain = new("tweak.enhanced_terrain", TweakCategory.Cosmetic, defaultValue: false, recommendedValue: false);
+	public static readonly TweakSettingDefinition<bool> EnhancedTerrain = new("tweak.enhanced_terrain", TweakCategory.Cosmetic, defaultValue: true, recommendedValue: true);
 
 	/// <summary>
 	/// Draw a chassis from a remeshed glTF when one is present under
-	/// <c>ENHANCED\hercs\{name}\{name}.gltf</c>. Off, every HERC is the original DTS mesh. A missing
-	/// file falls back to that mesh. Simulation, hardpoints, damage cells and the retail weapon
-	/// models stay as they are. See <see cref="Render.EnhancedHercs"/>.
+	/// <c>ENHANCED\hercs\{name}\{name}.gltf</c> beside the executable or under the install. Off,
+	/// every HERC is the original DTS mesh. A missing file falls back to that mesh. Simulation,
+	/// hardpoints, damage cells and the retail weapon models stay as they are. See
+	/// <see cref="Render.EnhancedHercs"/>.
 	/// </summary>
-	public static readonly TweakSettingDefinition<bool> EnhancedHercs = new("tweak.enhanced_hercs", TweakCategory.Cosmetic, defaultValue: false, recommendedValue: false);
+	public static readonly TweakSettingDefinition<bool> EnhancedHercs = new("tweak.enhanced_hercs", TweakCategory.Cosmetic, defaultValue: true, recommendedValue: true);
 
 	/// <summary>
 	/// Scatter theater plants over open ground. Earthsiege 2 draws no flora; this is HERCULAN's own
 	/// cosmetic layer. Placement is a hash of the zone and the cell, so the simulation is unchanged.
 	/// Pads, roads, steep faces and the ground around structures stay clear. Replacement cards, when
-	/// present, are read from <c>ENHANCED\flora\{bank}\{nn}.png</c> under the install. See
+	/// present, are read from <c>ENHANCED\flora\{bank}\{nn}.png</c> beside the executable or under
+	/// the install. See
 	/// <see cref="Render.TerrainFlora"/>.
 	/// </summary>
 	public static readonly TweakSettingDefinition<bool> TerrainFlora = new("tweak.terrain_flora", TweakCategory.Cosmetic, defaultValue: false, recommendedValue: false);

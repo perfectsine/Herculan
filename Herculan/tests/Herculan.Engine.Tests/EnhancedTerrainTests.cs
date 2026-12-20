@@ -10,7 +10,7 @@ namespace Herculan.Engine.Tests;
 
 /// <summary>
 /// Enhanced terrain keeps the vanilla atlas UVs, enlarges a frame without changing a flat colour,
-/// and reads a replacement PNG when one is present. The tweak itself defaults off.
+/// and reads a replacement PNG when one is present. The tweak itself defaults on.
 /// </summary>
 public sealed class EnhancedTerrainTests : IDisposable {
 	private readonly string _folder = Directory.CreateTempSubdirectory("herculan-enhanced-terrain-").FullName;
@@ -18,8 +18,8 @@ public sealed class EnhancedTerrainTests : IDisposable {
 	public void Dispose() => Directory.Delete(_folder, recursive: true);
 
 	[Fact]
-	public void TheTweakDefaultsOff() {
-		Assert.False(Es2TweakSettingDefinitions.EnhancedTerrain.DefaultValue);
+	public void TheTweakDefaultsOn() {
+		Assert.True(Es2TweakSettingDefinitions.EnhancedTerrain.DefaultValue);
 	}
 
 	[Fact]

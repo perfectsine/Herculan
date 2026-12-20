@@ -44,11 +44,11 @@ tweak.change_pbw_beam_hue.description   In retail, the PBW and PBW2 beams use th
 tweak.per_pixel_depth_sorting.display_name  Per-pixel depth sorting
 tweak.per_pixel_depth_sorting.description   Draw the 3D view with a depth test at every pixel, so wherever two things overlap, the nearer one shows. Retail paints the ground one patch at a time from far to near, and each object whole over everything painted before it, so an impact on a building shows whole in front of the building or not at all, never half inside it.
 tweak.enhanced_terrain.display_name  Enhanced terrain
-tweak.enhanced_terrain.description   Draw the ground from higher-resolution colour textures, filtered smoothly. Replacement pictures can be placed in ENHANCED\terrain under the install, one folder per theater bank. Without them the original ground is enlarged. The land's shape and the mission stay as they are.
+tweak.enhanced_terrain.description   Draw the ground from higher-resolution colour textures, filtered smoothly. This build ships replacement pictures in ENHANCED\terrain beside the executable. If the build has no pack, a folder of the same name under the install is used. Without either, the original ground is enlarged. The land's shape and the mission stay as they are.
 tweak.enhanced_hercs.display_name  Enhanced HERCs
-tweak.enhanced_hercs.description   Draw a HERC from a remeshed model when one is present in ENHANCED\hercs under the install. Fitted weapons are subdivided to match. A missing remesh falls back to the original mesh. Hardpoints, damage and the mission stay as they are.
+tweak.enhanced_hercs.description   Draw a HERC from a remeshed model when one is present in ENHANCED\hercs beside the executable or under the install. A missing remesh falls back to the original mesh. Hardpoints, damage and the mission stay as they are.
 tweak.terrain_flora.display_name  Terrain flora
-tweak.terrain_flora.description   Scatter plants over open ground, matching the theater. Retail draws none. Pads, roads, steep faces and the ground around structures stay clear. Replacement cards can be placed in ENHANCED\flora under the install. The mission itself stays as it is.
+tweak.terrain_flora.description   Scatter plants over open ground, matching the theater. Retail draws none. Pads, roads, steep faces and the ground around structures stay clear. Replacement cards can be placed in ENHANCED\flora beside the executable or under the install. The mission itself stays as it is.
 tweak.extended_terrain_distance.display_name  Extended terrain distance
 tweak.extended_terrain_distance.description   Draw and fog the ground half again as far as TERRAIN DISTANCE selects. Retail MAXIMUM reaches 14 cells; this raises that to 21. Takes effect on the next mission load.
 tweak.clearer_squad_orders.display_name  Clearer squad orders

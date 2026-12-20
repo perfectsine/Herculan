@@ -4,8 +4,9 @@ using Herculan.Engine.Render;
 namespace Herculan.Es2.Render;
 
 /// <summary>
-/// Loads an optional remeshed HERC from <c>ENHANCED\hercs\{name}\{name}.gltf</c> under the install.
-/// Missing files fall back to the retail DTS mesh. Nothing is written into the install.
+/// Loads an optional remeshed HERC from <c>ENHANCED\hercs\{name}\{name}.gltf</c> beside the
+/// executable, or under the install. Missing files fall back to the retail DTS mesh. Nothing is
+/// written into the install.
 ///
 /// <para>This is HERCULAN's own path, not a retail feature. The remesh keeps the retail skeleton,
 /// hardpoints and damage cells; only the drawn triangles change. See
@@ -16,20 +17,24 @@ public static class EnhancedHercs {
 	public const int MaxAlbedoSide = 2048;
 
 	/// <summary>
-	/// The folder a chassis remesh is read from: <c>{install}\ENHANCED\hercs\{name}</c>.
+	/// The folder a chassis remesh is read from: <c>ENHANCED\hercs\{name}</c> beside the executable,
+	/// or under the install. See <see cref="EnhancedAssets"/>.
 	/// </summary>
 	/// <param name="installRoot">The install folder.</param>
 	/// <param name="mechName">The chassis name, such as <c>OUTLAW</c>.</param>
 	public static string Folder(string installRoot, string mechName) =>
-		Path.Combine(installRoot, "ENHANCED", "hercs", mechName);
+		EnhancedAssets.FindDirectory(installRoot, "hercs", mechName)
+			?? Path.Combine(installRoot, EnhancedAssets.FolderName, "hercs", mechName);
 
 	/// <summary>
-	/// The remesh glTF path: <c>{install}\ENHANCED\hercs\{name}\{name}.gltf</c>.
+	/// The remesh glTF path: <c>ENHANCED\hercs\{name}\{name}.gltf</c> beside the executable, or
+	/// under the install.
 	/// </summary>
 	/// <param name="installRoot">The install folder.</param>
 	/// <param name="mechName">The chassis name.</param>
 	public static string GltfPath(string installRoot, string mechName) =>
-		Path.Combine(Folder(installRoot, mechName), mechName + ".gltf");
+		EnhancedAssets.FindFile(installRoot, "hercs", mechName, mechName + ".gltf")
+			?? Path.Combine(Folder(installRoot, mechName), mechName + ".gltf");
 
 	/// <summary>
 	/// Loads the remesh when the file is present, or null when it is missing or unreadable.
