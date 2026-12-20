@@ -12,7 +12,7 @@ Vague comments like "it broke" or "it didn't work" are often not helpful enough 
 
 ## Making a suggestion
 
-You are welcome to make suggestions, but be aware that the primary focus of HERCULAN is on matching retail's behavior and graphics with minor quality-of-life updates. See [What the engine is not](README.MD#what-the-engine-is-not) for what is out of scope.
+You are welcome to make suggestions. This fork keeps the original games playable and also supports Earthsiege 2 LAN multiplayer and optional enhanced graphics. See [What this fork supports](README.MD#what-this-fork-supports).
 
 ## Pull requests
 
@@ -26,7 +26,7 @@ PRs with handwritten code are welcome as long as they are within scope. Please f
 
 File an issue before starting anything non-trivial. This way we can ensure that your idea aligns with the project goals, and isn't something I'm already working on.
 
-Core engine behavior must match retail; deliberate departures from retail behavior should be implemented as Tweaks (but see [What the engine is not](README.MD#what-the-engine-is-not)).
+Core engine behavior must match retail unless a feature is a documented departure, such as LAN multiplayer or the optional enhanced-graphics tweaks. Other deliberate departures from retail behavior should be implemented as Tweaks.
 
 Before submitting a pull request, ensure that all solutions build cleanly with zero warnings and that all unit tests pass (`dotnet test Herculan/HerculanEngine.sln`). Verify that your PR is up to date with the latest commit in `main` before submitting.
 

@@ -4,6 +4,8 @@
 
 HercWorks Engine is a modified build of the unofficial [HERCULAN](https://github.com/kevinfoley/Herculan) engine and modding toolkit for _[Metaltech: Earthsiege](https://en.wikipedia.org/wiki/Metaltech:_Earthsiege)_ (ES1) and _[Earthsiege 2](https://en.wikipedia.org/wiki/Earthsiege_2)_ (ES2), the classic mech simulator games developed by Dynamix and published by Sierra in 1994 and 1996. The source code for these games has never been released, so everything here was constructed through reverse engineering. This repository is not the official HERCULAN project.
 
+This fork supports **Earthsiege 2 LAN multiplayer** and **optional enhanced graphics**: higher-resolution terrain textures, remeshed HERC models, and replacement texture packs.
+
 The project has two major components:
 
 - **HercWorks Engine**, for playing the games on modern computers.
@@ -17,7 +19,8 @@ HercWorks Engine is a cross-platform reimplementation of the engine used in _Ear
 
 - Play _Earthsiege_ (base game only) and _Earthsiege 2_, at any resolution, with support for widescreen/ultra-widescreen (menus render at 4:3).
 - Supports modern joysticks and gamepads, with customizable bindings (the original keyboard bindings are not currently customizable).
-- Hardware-accelerated rendering that almost perfectly matches the original software renderers.
+- Hardware-accelerated rendering that almost perfectly matches the original software renderers, with optional enhanced graphics for Earthsiege 2.
+- Earthsiege 2 LAN multiplayer for up to four players.
 - Runs on Windows and Linux, with potential macOS support in the future.
 - Full support for the original file formats, including saved games.
 - Compatible with real CDs and with disc images (`.iso`, `.bin`, `.cue`; no mounting required).
@@ -30,7 +33,7 @@ HercWorks Engine is a cross-platform reimplementation of the engine used in _Ear
     - Custom WinHelp (.HLP) parser; view the original "On-line manual" interactively in your browser.
     - A Mission Editor (currently in beta).
     - LAN co-op for up to four players. Joiners fly the host's squadmates.
-    - Optional enhanced terrain, flora, and remeshed HERC models with replacement textures.
+    - Optional enhanced terrain textures, flora, and remeshed HERC models with replacement textures.
 
 ### Screenshots
 
@@ -146,9 +149,9 @@ HercWorks Engine's own UI comes with support for English, French, and German. Th
 
 Version 1.10 of _Earthsiege 2_ supports French and German in-game (though some voiceover audio is always in English); by default, HercWorks Engine will synchronize your language selection when possible.
 
-### What this build adds
+### What this fork supports
 
-This fork keeps the original games playable and also includes LAN co-op, optional remeshed HERC drawing, higher-resolution terrain textures, and other engine tweaks. The graphics extras stay off until they are enabled in the Tweaks menu.
+This fork keeps the original games playable and adds Earthsiege 2 LAN multiplayer plus optional enhanced graphics: remeshed HERC models, higher-resolution terrain textures, flora, and replacement texture packs. The graphics extras stay off until they are enabled in the Tweaks menu. See [LAN co-op](#lan-co-op) and [Enhanced graphics and textures](#enhanced-graphics-and-textures).
 
 ## HercWorks CSharp
 
