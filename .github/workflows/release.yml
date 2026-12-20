@@ -1,9 +1,9 @@
 # Builds a release from a version tag and attaches the zips to a draft GitHub Release.
-#   git tag v3.0.0-beta.1
-#   git push origin v3.0.0-beta.1
+#   git tag v3.0.0-beta.2
+#   git push origin v3.0.0-beta.2
 # The tag must match <Version> in Herculan/Directory.Build.props, so the number in the files and the number on
 # the release cannot drift apart. The release is created as a draft: review it on GitHub, then publish it. A version
-# with a label (3.0.0-beta.1) is created as a pre-release.
+# with a label (3.0.0-beta.2) is created as a pre-release.
 # workflow_dispatch builds the same packages as artifacts and does not create a release.
 name: Release
 
@@ -77,7 +77,7 @@ jobs:
             }
           }
           "version=$props" >> $env:GITHUB_OUTPUT
-          # A labelled version (3.0.0-beta.1) is a pre-release, which a full release's update check never offers.
+          # A labelled version (3.0.0-beta.2) is a pre-release, which a full release's update check never offers.
           "prerelease=$(if ($props.Contains('-')) { '--prerelease' } else { '' })" >> $env:GITHUB_OUTPUT
 
       - name: Build
