@@ -81,6 +81,7 @@ public sealed class ShellHost : IDisposable {
 
 	private readonly int _returnCode;
 	private readonly bool _fromMission;
+	private readonly bool _fromCoopMission;
 	private readonly bool _startPractice;
 	private readonly bool _startWindowed;
 	private readonly string _installRoot;
@@ -99,6 +100,7 @@ public sealed class ShellHost : IDisposable {
 	private readonly StartupScreen _startup;
 	private readonly ShellMovies _movies;
 	private readonly MissionTabScreens _mission;
+	private readonly HangarTabs _hangar;
 	private readonly TabNavigation _navigation;
 	private readonly CampaignScreens _loop;
 	private readonly MainMenuPanels _menu;
@@ -191,6 +193,7 @@ public sealed class ShellHost : IDisposable {
 			bool startWindowed, bool moviesEnabled, int returnCode, bool missionPicker) {
 		_returnCode = returnCode;
 		_fromMission = returnCode is MissionResults.DebriefExitCode or DebriefDestroyedCode;
+		_fromCoopMission = returnCode == JoinMissionExitCode;
 		_startPractice = startPractice;
 		_startWindowed = startWindowed;
 		string installRoot = session.InstallRoot;
@@ -261,7 +264,8 @@ public sealed class ShellHost : IDisposable {
 		_game.Failed += (step, reason) => _window.ShowError(localization.GetStringOrKey(FailureKey(step)), reason);
 
 		_startup = new StartupScreen(_canvas, content, _audio, repaint);
-		if (!_fromMission && startTab == ShellScreen.MainMenuTab && !startPractice && screenshotPath == null) {
+		if (!_fromMission && !_fromCoopMission && startTab == ShellScreen.MainMenuTab && !startPractice
+				&& screenshotPath == null) {
 			_startup.Begin();
 		}
 
@@ -270,7 +274,8 @@ public sealed class ShellHost : IDisposable {
 			moviesEnabled, repaint);
 		_mission = new MissionTabScreens(installRoot, content, _canvas, missionScreen, _movies, _game, _screen, dialogs, _outcome,
 			_window, _widgets, repaint);
-		var hangar = new HangarTabs(content, _game, dialogs, _screen, _widgets, startBay, repaint);
+		_hangar = new HangarTabs(content, _game, dialogs, _screen, _widgets, startBay, repaint);
+		var hangar = _hangar;
 		var manual = new ShellManual(installRoot, disc, _game);
 		_navigation = new TabNavigation(_screen, _canvas, _game, saveScreen, hangar, _mission, _audio, manual, _widgets, repaint);
 		var names = new SaveNames(_game, saveScreen, _canvas, session.Localization, () => _buttons.LeftPressedByAlso);
@@ -322,7 +327,10 @@ public sealed class ShellHost : IDisposable {
 		_window.Run();
 
 		// The main loop's exit, whichever way it was left: QUIT, a launch or the window closing.
-		_game.AutoSave();
+		if (!Herculan.Es2.Net.CoopRuntime.IsJoiner) {
+			_game.AutoSave();
+		}
+
 		return (_outcome.ExitCode, _outcome.Launch, _game.Mode);
 	}
 
@@ -372,8 +380,12 @@ public sealed class ShellHost : IDisposable {
 		// sequence as a demo's does.
 		if (_fromMission) {
 			_loop.ReturnFromMission();
+		} else if (_fromCoopMission) {
+			// The joiner waits for the host's debrief and career; Instant Action joiners stay on the menu
+			// until the next StartMission.
 		} else if (_startup.Present
-				&& _returnCode is not (MissionResults.DemoExitCode or SettingsRestartCode or EditorExitCode or CustomMissionExitCode)) {
+				&& _returnCode is not (MissionResults.DemoExitCode or SettingsRestartCode or EditorExitCode or CustomMissionExitCode
+					or JoinMissionExitCode)) {
 			_movies.Queue.Enqueue(ShellMovieQueue.IntroPart1, ShellMovieQueue.FullRect);
 			_movies.Queue.Enqueue(ShellMovieQueue.IntroPart2, ShellMovieQueue.FullRect);
 			_movies.Start();
@@ -396,6 +408,7 @@ public sealed class ShellHost : IDisposable {
 	private void OnUpdate(double delta) {
 		_audio.Update();
 		Herculan.Es2.Net.CoopRuntime.Session?.Poll();
+		SyncCoopCareer();
 		if (Herculan.Es2.Net.CoopRuntime.Session is { Role: Herculan.Es2.Net.CoopRole.Joiner } joiner
 				&& joiner.TakeHandoff() is { } handoff) {
 			string dataDirectory = ShellWorkingFiles.DataDirectory(_installRoot);
@@ -420,6 +433,14 @@ public sealed class ShellHost : IDisposable {
 			if (_keyRepeat.Repeated is { } physical && ShellKey(physical) is { } repeated) {
 				_keys.KeyRepeat(repeated);
 			}
+		}
+
+		// A career adopted at the top of this pass can queue the briefing movie. The main loop plays
+		// that queue before the map intro (docs/retail/shell/mission-map.md#the-intro). Starting it
+		// here keeps the intro from returning before the end-of-pass Start and holding every widget
+		// while the movie stays queued and the map panel stays bare.
+		if (!_movies.Active) {
+			_movies.Start();
 		}
 
 		// The movie queue holds the shell while it plays out, as Movie_PlayQueue's loop does.
@@ -558,6 +579,38 @@ public sealed class ShellHost : IDisposable {
 		_movies.DrawMovie(layout);
 		_window.DrawMenuBar(revealOnHover);
 		_window.FrameDrawn(gl);
+	}
+
+	// Host: send the career when a joiner arrives or a hangar command lands. Joiner: adopt the
+	// career and show the host's debrief. This is HERCULAN's own path.
+	private void SyncCoopCareer() {
+		if (Herculan.Es2.Net.CoopRuntime.Session is not { } session) {
+			return;
+		}
+
+		if (session.Role == Herculan.Es2.Net.CoopRole.Host) {
+			foreach (var (_, command) in session.TakeHangarCommands()) {
+				_hangar.ApplyRemote(command);
+			}
+
+			if (session.CareerNeeded && _game.InProgress) {
+				Herculan.Es2.Net.CoopRuntime.BroadcastCareer(_game);
+			}
+
+			return;
+		}
+
+		if (session.Role != Herculan.Es2.Net.CoopRole.Joiner) {
+			return;
+		}
+
+		if (session.TakeCareer() is { } career) {
+			_loop.AdoptRemoteCareer(_installRoot, career);
+		}
+
+		if (session.TakeDebrief() is { } debrief) {
+			_loop.ShowRemoteDebrief(debrief);
+		}
 	}
 
 	private void OnClosing() {

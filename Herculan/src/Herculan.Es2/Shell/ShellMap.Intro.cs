@@ -75,6 +75,23 @@ public sealed partial class ShellMap {
 	public bool IntroRunning => !_finished;
 
 	/// <summary>
+	/// Puts the map in the state the intro leaves: full view, squad, path and markers all shown.
+	/// A co-op career refresh rebuilds the map after that intro has already run. This is HERCULAN's own path.
+	/// </summary>
+	public void FinishIntro() {
+		_squadShown = _squadCount;
+		if (_path != null) {
+			_pathShown = _path.Length;
+			_markersShown = Math.Max(0, _pathShown - 1);
+		}
+
+		(CameraX, CameraY, CameraZ) = FullView;
+		_slowPaintStart = null;
+		_state = State.Done;
+		_finished = true;
+	}
+
+	/// <summary>
 	/// A click or <c>Esc</c> or <c>Space</c> during the intro, which <c>ShellMap_SkipIntro</c> (<c>004253ef</c>) answers by jumping
 	/// to the closing zoom. It waits until the intro's first paint has finished, as the original's does.
 	/// </summary>

@@ -3,6 +3,7 @@ using Herculan.Es2.Cockpit;
 using Herculan.Es2.Scene;
 using Herculan.Es2.Sim;
 using Herculan.Es2.Sim.Ai;
+using Herculan.Es2.Shell;
 using Herculan.Es2.World;
 
 namespace Herculan.Es2.Net;
@@ -18,6 +19,7 @@ public static class CoopRuntime {
 	private static byte[]? _loggedFailedSnapshot;
 	private static readonly List<int> _pendingSays = [];
 	private static readonly List<int> _pendingCommandSays = [];
+	private static readonly List<CoopSoundEvent> _pendingSounds = [];
 	private static int _lastJoinerSelected = WeaponMounts.NoSelection;
 	private static bool _lastJoinerSingleFire;
 	private static bool _awaitingHostWeaponEcho;
@@ -38,6 +40,25 @@ public static class CoopRuntime {
 	/// <summary>Whether a co-op session is up.</summary>
 	public static bool Active => Session != null && Role != CoopRole.None;
 
+	/// <summary>Sends the host-owned career to every joiner.</summary>
+	/// <param name="game">The host's game in progress.</param>
+	public static void BroadcastCareer(GameInProgress game) {
+		if (Session is not { Role: CoopRole.Host } session) {
+			return;
+		}
+
+		session.SendCareer(CoopCareer.Capture(game));
+	}
+
+	/// <summary>Sends a hangar command this joiner asked the host to apply.</summary>
+	/// <param name="command">The command.</param>
+	public static void SendHangarCommand(CoopHangarCommand command) => Session?.SendHangarCommand(command);
+
+	/// <summary>Sends the debrief the host just ran.</summary>
+	/// <param name="result">The debrief.</param>
+	public static void BroadcastDebrief(ShellDebriefResult result) =>
+		Session?.SendDebrief(CoopCareer.FromResult(result));
+
 	/// <summary>
 	/// How many squad machines a co-op host must field: the host, plus one for each occupied joiner
 	/// slot, capped at <see cref="CoopProtocol.MaxPlayers"/>. This is HERCULAN's own path.
@@ -46,6 +67,31 @@ public static class CoopRuntime {
 		IsHost && Session != null
 			? Math.Min(CoopProtocol.MaxPlayers, 1 + Session.OccupiedJoinerSlots.Count)
 			: 1;
+
+	/// <summary>
+	/// The crew-screen tag for a seat: the host flies row 0, and joiner slot <c>n</c> flies squad
+	/// position <c>n</c>. Null when that seat is empty or no session is up. This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="crewRow">The crew row, 0 for the player and 1–3 for squad positions.</param>
+	public static string? CrewSeatLabel(int crewRow) {
+		if (Session is not { } session || crewRow is < 0 or > 3) {
+			return null;
+		}
+
+		if (crewRow == 0) {
+			return session.Role == CoopRole.Host ? "YOU" : "HOST";
+		}
+
+		bool occupied = session.Role == CoopRole.Host
+			? session.OccupiedJoinerSlots.Contains((byte)crewRow)
+			: session.AssignedSlot == crewRow
+				|| session.Seats.Any(seat => seat.Slot == crewRow && seat.Occupied);
+		if (!occupied) {
+			return null;
+		}
+
+		return session.AssignedSlot == crewRow ? "YOU" : $"P{crewRow + 1}";
+	}
 
 	/// <summary>The machine this process flies in the loaded mission, or the host's player machine.</summary>
 	public static MechObject? PilotOf(MissionScene scene) {
@@ -72,16 +118,20 @@ public static class CoopRuntime {
 	/// scene loads.
 	/// </summary>
 	public static void BindMission(MissionScene scene) {
+		SimWorld world = scene.World;
 		_previousSnapshot = null;
 		_currentSnapshot = null;
 		_loggedFirstSnapshot = false;
 		_loggedFailedSnapshot = null;
 		_pendingSays.Clear();
 		_pendingCommandSays.Clear();
+		_pendingSounds.Clear();
+		world.EmitDistantFootfalls = IsHost;
 		_lastJoinerSelected = WeaponMounts.NoSelection;
 		_lastJoinerSingleFire = false;
 		_awaitingHostWeaponEcho = false;
 		_lastAppliedJoinerWeapon.Clear();
+		Session?.ClearMissionTraffic();
 		if (Session == null) {
 			scene.LocalPilot = scene.PlayerMech;
 			return;
@@ -184,9 +234,9 @@ public static class CoopRuntime {
 				mate.Controls = input.Controls;
 				mate.MissileState.Steer = input.Steer;
 				mate.SetScanner(input.Scanner);
-				if (input.TargetIndex >= 0) {
-					mate.Target = world.Objects.FirstOrDefault(obj => obj.ListIndex == input.TargetIndex);
-				}
+				mate.Target = input.TargetIndex >= 0
+					? world.Objects.FirstOrDefault(obj => obj.ListIndex == input.TargetIndex)
+					: null;
 
 				if (input.Cockpit is { } cockpit) {
 					ApplyCockpit(mate, cockpit, applySelection: JoinerWeaponCommandChanged(slot, cockpit));
@@ -233,8 +283,10 @@ public static class CoopRuntime {
 			session.SendEvent(CoopEventKind.CommandSay, message);
 		}
 
+		session.SendSounds(_pendingSounds);
 		_pendingSays.Clear();
 		_pendingCommandSays.Clear();
+		_pendingSounds.Clear();
 	}
 
 	/// <summary>Joiner: send input and apply the latest snapshot without ticking.</summary>
@@ -259,8 +311,12 @@ public static class CoopRuntime {
 				bool localScanner = pilot?.Scanner ?? false;
 				CoopCockpit? localCockpit = pilot == null ? null : CaptureCockpit(pilot);
 				MechObject.LocalTorso? localTorso = pilot?.CaptureLocalTorso();
+				SimObject? localTarget = pilot?.Target;
 				WorldSnapshot.Apply(world, snapshot, _previousSnapshot, alpha);
 				pilot?.SetScanner(localScanner);
+				if (pilot != null && localTarget is { Destroyed: false, Removed: false }) {
+					pilot.Target = localTarget;
+				}
 				if (pilot != null && localCockpit is { } cockpit) {
 					int snapshotSelected = pilot.Weapons.Selected;
 					bool snapshotSingleFire = pilot.Weapons.SingleFire;
@@ -288,10 +344,15 @@ public static class CoopRuntime {
 						pilot.RestoreLocalTorso(torso);
 					}
 
+					// Snapshot apply poses the camera node from the host torso. Auto-track reads that
+					// node, so the local pose has to be on the threads before the turret tick.
+					pilot.ApplyNetworkAnimation(pilot.Thread?.Capture());
+
+					// TickLive presents at alpha 1 once a 25 Hz tick is due; interpolation frames
+					// keep the locally advanced pose. Advancing only on a new snapshot skips those
+					// ticks whenever the packet was already applied on the previous frame.
 					if (alpha >= 1f && !session.MatchPaused) {
 						pilot.PresentLocalTorso(world);
-					} else {
-						pilot.ApplyNetworkAnimation(pilot.Thread?.Capture());
 					}
 				}
 				if (!_loggedFirstSnapshot) {
@@ -306,6 +367,10 @@ public static class CoopRuntime {
 			}
 		} else if (pilot != null && alpha >= 1f && !session.MatchPaused) {
 			pilot.PresentLocalTorso(world);
+		}
+
+		foreach (var sound in session.TakeSounds()) {
+			PlayRemoteSound(world, sound);
 		}
 
 		foreach (var (kind, payload) in session.PendingEvents) {
@@ -339,6 +404,23 @@ public static class CoopRuntime {
 
 		session.SendSquadOrder(new CoopSquadOrder(recipientSlot, (byte)message.Verb,
 			message.Point.X, message.Point.Y, message.Point.Z, message.Subject?.ListIndex ?? -1));
+	}
+
+	/// <summary>Records a positional sound the host tick played, for joiners to hear.</summary>
+	/// <param name="op">The sink call.</param>
+	/// <param name="id">The catalog id.</param>
+	/// <param name="position">Where the sound is, for a placed call.</param>
+	/// <param name="rate">Playback rate, for <see cref="CoopSoundOp.SetPitch"/>.</param>
+	/// <param name="source">The sound's source, when it has one.</param>
+	/// <param name="reach">A volume and range that replace the catalog row, or null.</param>
+	public static void NoteSound(CoopSoundOp op, int id, Vec3i position, int rate, object? source, SoundReach? reach) {
+		if (!IsHost) {
+			return;
+		}
+
+		int sourceIndex = source is SimObject obj ? obj.ListIndex : -1;
+		_pendingSounds.Add(new CoopSoundEvent(op, id, position.X, position.Y, position.Z, rate, sourceIndex,
+			reach != null, reach?.Volume ?? 0, reach?.MinRange ?? -1, reach?.MaxRange ?? 0));
 	}
 
 	/// <summary>Records a computer line the host should replicate.</summary>
@@ -400,10 +482,39 @@ public static class CoopRuntime {
 		_previousSnapshot = null;
 		_currentSnapshot = null;
 		_loggedFailedSnapshot = null;
+		_pendingSounds.Clear();
 		_lastJoinerSelected = WeaponMounts.NoSelection;
 		_lastJoinerSingleFire = false;
 		_awaitingHostWeaponEcho = false;
 		_lastAppliedJoinerWeapon.Clear();
+	}
+
+	private static void PlayRemoteSound(SimWorld world, CoopSoundEvent sound) {
+		if (world.Sounds is not { } sounds) {
+			return;
+		}
+
+		var position = new Vec3i(sound.X, sound.Y, sound.Z);
+		SoundReach? reach = sound.HasReach
+			? new SoundReach(sound.Volume, sound.MinRange < 0 ? null : sound.MinRange, sound.MaxRange)
+			: null;
+		object? source = sound.SourceIndex >= 0
+			? world.Objects.FirstOrDefault(obj => obj.ListIndex == sound.SourceIndex)
+			: null;
+		switch (sound.Op) {
+			case CoopSoundOp.PlayAt:
+				sounds.PlayAt(sound.Id, position, reach, source);
+				break;
+			case CoopSoundOp.Stop:
+				sounds.Stop(sound.Id);
+				break;
+			case CoopSoundOp.MoveTo:
+				sounds.MoveTo(sound.Id, position, reach, source);
+				break;
+			case CoopSoundOp.SetPitch:
+				sounds.SetPitch(sound.Id, sound.Rate);
+				break;
+		}
 	}
 
 	/// <summary>

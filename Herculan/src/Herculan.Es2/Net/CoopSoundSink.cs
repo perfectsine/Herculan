@@ -12,18 +12,28 @@ public sealed class CoopSoundSink(ISoundSink inner) : ISoundSink {
 	public void Play(int id) => inner.Play(id);
 
 	/// <inheritdoc/>
-	public void PlayAt(int id, Vec3i position, SoundReach? reach = null, object? source = null) =>
+	public void PlayAt(int id, Vec3i position, SoundReach? reach = null, object? source = null) {
 		inner.PlayAt(id, position, reach, source);
+		CoopRuntime.NoteSound(CoopSoundOp.PlayAt, id, position, 0, source, reach);
+	}
 
 	/// <inheritdoc/>
-	public void Stop(int id) => inner.Stop(id);
+	public void Stop(int id) {
+		inner.Stop(id);
+		CoopRuntime.NoteSound(CoopSoundOp.Stop, id, default, 0, null, null);
+	}
 
 	/// <inheritdoc/>
-	public void MoveTo(int id, Vec3i position, SoundReach? reach = null, object? source = null) =>
+	public void MoveTo(int id, Vec3i position, SoundReach? reach = null, object? source = null) {
 		inner.MoveTo(id, position, reach, source);
+		CoopRuntime.NoteSound(CoopSoundOp.MoveTo, id, position, 0, source, reach);
+	}
 
 	/// <inheritdoc/>
-	public void SetPitch(int id, int rate) => inner.SetPitch(id, rate);
+	public void SetPitch(int id, int rate) {
+		inner.SetPitch(id, rate);
+		CoopRuntime.NoteSound(CoopSoundOp.SetPitch, id, default, rate, null, null);
+	}
 
 	/// <inheritdoc/>
 	public void Say(int messageId) {

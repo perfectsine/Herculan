@@ -16,10 +16,12 @@ public sealed class CoopProtocolTests {
 			Assert.Equal("1234", parsed.InstallStamp);
 		}
 
-		byte[] welcome = CoopProtocol.WriteWelcome(true, "");
+		byte[] welcome = CoopProtocol.WriteWelcome(true, "", 1);
 		using (var reader = Reader(welcome)) {
 			Assert.Equal(CoopMessage.Welcome, (CoopMessage)reader.ReadByte());
-			Assert.True(CoopProtocol.ReadWelcome(reader).Accepted);
+			var parsedWelcome = CoopProtocol.ReadWelcome(reader);
+			Assert.True(parsedWelcome.Accepted);
+			Assert.Equal(1, parsedWelcome.Slot);
 		}
 
 		var seats = new[] {
@@ -105,6 +107,48 @@ public sealed class CoopProtocolTests {
 		}
 
 		Assert.Equal(snapshot, parts.SelectMany(part => part).ToArray());
+	}
+
+	[Fact]
+	public void CareerHangarAndDebriefRoundTrip() {
+		Assert.Equal(6, CoopProtocol.Version);
+
+		var career = new CoopCareerState(true, 1, [1, 2, 3], [4], [5, 6], [7, 8, 9]);
+		byte[] careerBytes = CoopProtocol.WriteCareerState(career);
+		using (var reader = Reader(careerBytes)) {
+			Assert.Equal(CoopMessage.CareerState, (CoopMessage)reader.ReadByte());
+			var parsed = CoopProtocol.ReadCareerState(reader);
+			Assert.True(parsed.InProgress);
+			Assert.Equal((byte)1, parsed.Mode);
+			Assert.Equal(career.Save, parsed.Save);
+			Assert.Equal(career.Script, parsed.Script);
+			Assert.Equal(career.Text, parsed.Text);
+			Assert.Equal(career.Player, parsed.Player);
+		}
+
+		var command = new CoopHangarCommand(CoopHangarKind.FitMount, Bay: 2, Hardpoint: 3, Weapon: 7);
+		byte[] commandBytes = CoopProtocol.WriteHangarCommand(command);
+		using (var reader = Reader(commandBytes)) {
+			Assert.Equal(CoopMessage.HangarCommand, (CoopMessage)reader.ReadByte());
+			Assert.Equal(command, CoopProtocol.ReadHangarCommand(reader));
+		}
+
+		var debrief = new CoopDebrief(2, 1, 400, 3, 0, 1, "Well done.", 12, true, 3, 4, 1, 0, 6, 1, 0);
+		byte[] debriefBytes = CoopProtocol.WriteDebrief(debrief);
+		using (var reader = Reader(debriefBytes)) {
+			Assert.Equal(CoopMessage.Debrief, (CoopMessage)reader.ReadByte());
+			Assert.Equal(debrief, CoopProtocol.ReadDebrief(reader));
+		}
+
+		var sounds = new[] {
+			new CoopSoundEvent(CoopSoundOp.PlayAt, 0x1d, 10, 20, 30, 0, 4, false, 0, -1, 0),
+			new CoopSoundEvent(CoopSoundOp.SetPitch, 3, 0, 0, 0, 28000, -1, false, 0, -1, 0),
+		};
+		byte[] soundBytes = CoopProtocol.WriteSounds(sounds);
+		using (var reader = Reader(soundBytes)) {
+			Assert.Equal(CoopMessage.Sounds, (CoopMessage)reader.ReadByte());
+			Assert.Equal(sounds, CoopProtocol.ReadSounds(reader));
+		}
 	}
 
 	[Fact]

@@ -1,6 +1,7 @@
 using Herculan.Engine.Content;
 using Herculan.Es2.Host.Shell.Tabs;
 using Herculan.Engine.Platform;
+using Herculan.Es2.Net;
 using Herculan.Es2.Shell;
 
 namespace Herculan.Es2.Host.Shell;
@@ -80,7 +81,18 @@ sealed class CampaignScreens {
 	public void SetInstantAction() => _campaign.SetInstantAction();
 
 	/// <inheritdoc cref="ShellCampaignLoop.LoadSlot"/>
-	public bool LoadSlot(int slot) => _campaign.LoadSlot(slot);
+	public bool LoadSlot(int slot) {
+		if (CoopRuntime.IsJoiner) {
+			return false;
+		}
+
+		bool loaded = _campaign.LoadSlot(slot);
+		if (loaded && CoopRuntime.IsHost) {
+			CoopRuntime.BroadcastCareer(_game);
+		}
+
+		return loaded;
+	}
 
 	/// <summary>
 	/// The simulator's return (<see cref="ShellCampaignLoop.ReturnFromMission"/>), then wherever the debrief goes
@@ -93,14 +105,67 @@ sealed class CampaignScreens {
 			return;
 		}
 
+		ShowDebriefResult(result);
+	}
+
+	/// <summary>
+	/// Shows a debrief the co-op host already ran, then the next mission's prep. This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="debrief">The debrief the host sent.</param>
+	public void ShowRemoteDebrief(CoopDebrief debrief) {
+		if (CoopCareer.ReportOf(debrief) is { } report) {
+			_mission.WriteReport(report, _canvas.Art.Text);
+		}
+
+		short? state = debrief.State < 0 ? null : debrief.State;
+		ShowDebriefState(state, debrief.Text.Length > 0 ? debrief.Text : null,
+			debrief.Movie < 0 ? null : debrief.Movie, loadNext: false);
+	}
+
+	/// <summary>
+	/// Adopts a career the host sent and puts the campaign frame up. This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="installRoot">The joiner's install.</param>
+	/// <param name="state">The career the host sent.</param>
+	/// <returns>Whether a game was adopted.</returns>
+	public bool AdoptRemoteCareer(string installRoot, CoopCareerState state) {
+		bool first = !_game.InProgress;
+		if (CoopCareer.Apply(installRoot, _game, state) is not { } adopted) {
+			return false;
+		}
+
+		bool movieAlreadyQueued = _mission.BriefingMovieWasQueued;
+		_campaign.AdoptRemote(adopted.Game, adopted.Hangar, adopted.Files);
+		if (first && _game.Mode == ShellCampaignMode.Campaign) {
+			_screen.ReturnToFrame(_game.Mode);
+			_navigation.ShowMissionView();
+		} else if (!first) {
+			_mission.RestoreBriefingAfterCareer(movieAlreadyQueued);
+		}
+
+		_repaint();
+		return true;
+	}
+
+	private void ShowDebriefResult(ShellDebriefResult result) {
 		if (result.Report is { } report) {
 			_mission.WriteReport(report, _canvas.Art.Text);
 		}
 
-		switch (result.State) {
+		if (CoopRuntime.IsHost) {
+			CoopRuntime.BroadcastDebrief(result);
+		}
+
+		ShowDebriefState(result.State, result.Debrief is { } text ? ShellMissionTexts.AssembleDebrief(text) : null,
+			result.Debrief?.Movie, loadNext: true);
+	}
+
+	private void ShowDebriefState(short? state, string? text, short? movie, bool loadNext) {
+
+		switch (state) {
 			case ShellDebrief.CampaignOverState or ShellDebrief.ShellState:
 				// ReplayDialog_Show(state) (0044ca57).
-				_dialogs.Replay.Open(result.State.Value);
+				_dialogs.Replay.Open(state.Value);
 				break;
 			case ShellDebrief.CampaignWonState:
 				// Game_SaveSlot(10), the two ending movies, palette 1 and the startup sequence.
@@ -114,11 +179,13 @@ sealed class CampaignScreens {
 			case ShellDebrief.NextMissionState:
 				// MissionScreenView = 4, then Career_StartMissionLoad: the next mission's load, whose campaign end
 				// puts the frame up and the mission tab in that view, or the menu when it will not load.
-				_mission.ShowDebrief(result.Debrief is { } text ? ShellMissionTexts.AssembleDebrief(text) : null,
-					result.Debrief?.Movie);
-				if (_game.LoadedGame != null) {
+				_mission.ShowDebrief(text, movie);
+				if (loadNext && _game.LoadedGame != null) {
 					_debriefLoad = true;
 					StartMissionLoad(_startup.Begin);
+				} else if (!loadNext) {
+					_screen.ReturnToFrame(_game.Mode);
+					_navigation.ShowMissionView();
 				}
 
 				break;
@@ -135,6 +202,10 @@ sealed class CampaignScreens {
 	/// step ending in the mission load; the menu stays up when either fails.
 	/// </summary>
 	public void StartCampaign(string name, int skill) {
+		if (CoopRuntime.IsJoiner) {
+			return;
+		}
+
 		_mission.ClearMapShown();
 		if (!_campaign.StartCampaign(name, skill)) {
 			_repaint();
@@ -142,6 +213,9 @@ sealed class CampaignScreens {
 		}
 
 		StartMissionLoad(_repaint);
+		if (CoopRuntime.IsHost) {
+			CoopRuntime.BroadcastCareer(_game);
+		}
 	}
 
 	/// <summary>
@@ -152,8 +226,17 @@ sealed class CampaignScreens {
 	/// <param name="row">The career row.</param>
 	/// <param name="label">The career's label.</param>
 	public bool LaunchTraining(int row, string label) {
+		if (CoopRuntime.IsJoiner) {
+			return false;
+		}
+
 		_trainingLabel = label;
-		return _campaign.StartTraining(row, label) && StartMissionLoad(_repaint);
+		bool launched = _campaign.StartTraining(row, label) && StartMissionLoad(_repaint);
+		if (CoopRuntime.IsHost) {
+			CoopRuntime.BroadcastCareer(_game);
+		}
+
+		return launched;
 	}
 
 	/// <summary>
@@ -200,6 +283,10 @@ sealed class CampaignScreens {
 
 			_screen.ReturnToFrame(_game.Mode);
 			_navigation.ShowMissionView();
+			if (CoopRuntime.IsHost) {
+				CoopRuntime.BroadcastCareer(_game);
+			}
+
 			return true;
 		}
 
@@ -225,6 +312,12 @@ sealed class CampaignScreens {
 	// shows the main menu. Yes (ReplayDialog_OnYes, 0044cb44) takes it down and replays slot 10's mission
 	// (ShellCampaignLoop.Replay), ending the shell on exit code 2.
 	private void ClickReplay(ShellReplayButton button) {
+		if (CoopRuntime.IsJoiner) {
+			_dialogs.Replay.Close();
+			_repaint();
+			return;
+		}
+
 		_dialogs.Replay.Close();
 		if (button == ShellReplayButton.No) {
 			_game.AutoSave();

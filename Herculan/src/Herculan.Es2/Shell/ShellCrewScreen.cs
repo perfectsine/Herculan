@@ -1,6 +1,7 @@
 using HercWorks.Core.Data.File.Dyn;
 using Herculan.Engine.Content;
 using Herculan.Es2.Content;
+using Herculan.Es2.Net;
 
 namespace Herculan.Es2.Shell;
 
@@ -354,7 +355,7 @@ public sealed class ShellCrewScreen {
 	public void Paint(ShellSurface surface, ShellText? text, HudSpriteSheet? sprites, ShellWidget? lit) {
 		var font = sprites?.Font(ShellArt.ScreenFont);
 
-		ShellSquadPanel.Paint(surface, font, text, _hangar, SelectedBay, _pictures);
+		ShellSquadPanel.Paint(surface, font, text, _hangar, SelectedBay, _pictures, bayMarks: CoopBayMarks());
 
 		ShellChrome.PaintTitledPanel(surface, PanelRect, PanelBorder, PanelFace, ShellChrome.InteriorColor,
 			TitleHeight, headerChrome: true, TitlePlateFirst, TitlePlateLast, fill: true);
@@ -416,6 +417,32 @@ public sealed class ShellCrewScreen {
 			ShellChrome.PaintText(surface, Inside(rect, ValueRects[i]), font, values[i], ShellTextAlign.Left,
 				ShellChrome.FontInkColor, body);
 		}
+
+		if (CoopRuntime.CrewSeatLabel(row) is { } seat) {
+			// No backing: the name already filled this rect, and a second fill would wipe it.
+			ShellChrome.PaintText(surface, Inside(rect, ValueRects[0]), font, seat, ShellTextAlign.Right,
+				LitBorder);
+		}
+	}
+
+	/// <summary>The squad-inventory tag for each bay a co-op seat will fly. This is HERCULAN's own path.</summary>
+	private string?[]? CoopBayMarks() {
+		if (CoopRuntime.Session == null) {
+			return null;
+		}
+
+		var marks = new string?[ShellHangar.BayCount];
+		for (int row = 0; row < RowCount; row++) {
+			if (CoopRuntime.CrewSeatLabel(row) is not { } seat) {
+				continue;
+			}
+
+			if (RowPilot(row) is { Bay: >= 0 } pilot && pilot.Bay < marks.Length) {
+				marks[pilot.Bay] = seat;
+			}
+		}
+
+		return marks;
 	}
 
 	/// <summary>CLEAR, a live button no code greys.</summary>

@@ -105,6 +105,16 @@ public sealed class ShellCampaignLoop {
 	}
 
 	/// <summary>
+	/// Adopts a career the co-op host sent, writing the working files the apply already put in
+	/// <c>data\</c>. This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="game">The save the host sent.</param>
+	/// <param name="hangar">The hangar read from that save.</param>
+	/// <param name="files">The working files in <c>data\</c>.</param>
+	public void AdoptRemote(PlayerSave game, ShellHangar hangar, ShellWorkingFiles files) =>
+		Adopt(game, hangar, files);
+
+	/// <summary>
 	/// Shell_BuildScreensAndStart's -X3 and -X4 arm (004012b0): Game_LoadSlot(10) and then
 	/// Game_ProcessMissionResults (0040eae7) over the results.dat and mission.var the simulator left in data\,
 	/// which the load's copies do not touch. Returns the debrief, whose state says where the debrief goes next

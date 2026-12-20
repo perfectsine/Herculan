@@ -238,6 +238,14 @@ public sealed class SimWorld {
 	public Vec3i ListenerPosition { get; set; }
 
 	/// <summary>
+	/// A co-op host plays a footfall even when the machine is outside
+	/// <see cref="MechObject.FootfallAudibleRange"/> of the host camera, so joiners can hear steps
+	/// near their own machines. Each peer's sound sink still drops what that camera cannot hear.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	public bool EmitDistantFootfalls { get; set; }
+
+	/// <summary>
 	/// The EFFECTS DETAIL preference, 0-2 — <c>prefs.cfg</c> byte 11, which the original names
 	/// <c>Sound_DetailSetting</c> (<c>004d1fc7</c>) and reads straight out of the option array while
 	/// the simulation runs. Two simulation sites read it: <see cref="BaseObject.SmokesAtStage"/> and a

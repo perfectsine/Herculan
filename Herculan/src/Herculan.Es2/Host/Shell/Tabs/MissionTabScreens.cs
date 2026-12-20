@@ -1,6 +1,7 @@
 using Herculan.Engine.Content;
 using Herculan.Engine.Platform;
 using Herculan.Es2.Content;
+using Herculan.Es2.Net;
 using Herculan.Es2.Shell;
 using Herculan.Es2.World;
 
@@ -100,8 +101,31 @@ sealed class MissionTabScreens {
 
 	/// <summary>The map, while its intro is still running on the briefing that is up.</summary>
 	public ShellMap? IntroUp() =>
-		_screen.SelectedTab == ShellScreen.MissionTab && _viewUp == ShellMissionView.Briefing
+		BriefingMoviePending() ? null
+		: _screen.SelectedTab == ShellScreen.MissionTab && _viewUp == ShellMissionView.Briefing
 			&& _missionMap is { IntroRunning: true } map ? map : null;
+
+	/// <summary>Whether the briefing movie has already been queued for this load.</summary>
+	public bool BriefingMovieWasQueued => _briefingMovieQueued;
+
+	/// <summary>
+	/// A later career packet rebuilt the hangar and dropped the map. The briefing that is already up
+	/// gets its map back with the intro finished, and the movie stays played, so the tabs stay reachable.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="movieAlreadyQueued">Whether this load had already queued the briefing movie.</param>
+	public void RestoreBriefingAfterCareer(bool movieAlreadyQueued) {
+		if (movieAlreadyQueued) {
+			_briefingMovieQueued = true;
+		}
+
+		if (_screen.SelectedTab != ShellScreen.MissionTab || _viewUp != ShellMissionView.Briefing) {
+			return;
+		}
+
+		_missionMap = _game.LoadedGame != null ? ShellMap.Load(_installRoot, _game.WorkingFiles, _content) : null;
+		_missionMap?.FinishIntro();
+	}
 
 	/// <summary>
 	/// Tab 7's entry, Mission_Show (004441e3), in the view the tab handler picks, or the debrief's. The map
@@ -274,6 +298,16 @@ sealed class MissionTabScreens {
 	// Mission_OnRockAndRoll (00445509): tries to start the mission; if successful, writes the handoff
 	// and closes the shell window; the host will pass it off to the simulator.
 	private void RockAndRoll() {
+		if (CoopRuntime.IsJoiner) {
+			Console.WriteLine("Rock & Roll — the host launches the mission.");
+			return;
+		}
+
+		if (CoopRuntime.IsHost) {
+			ShellTrainingLaunch.FieldCoopSquad(_game.Hangar, CoopRuntime.NeededSquadSize);
+			CoopRuntime.BroadcastCareer(_game);
+		}
+
 		if (ShellMissionLaunch.Check(_game.Hangar) is { } refusal) {
 			_dialogs.LaunchRefusal.Open(refusal);
 			Console.WriteLine($"Rock & Roll refused: {refusal}.");

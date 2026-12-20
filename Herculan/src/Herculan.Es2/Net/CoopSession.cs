@@ -77,8 +77,36 @@ public sealed class CoopSession : IDisposable {
 	/// <summary>Squad orders received from joiners since the last take.</summary>
 	public List<(byte Slot, CoopSquadOrder Order)> PendingSquadOrders { get; } = [];
 
+	/// <summary>The latest career the host sent, until the joiner takes it.</summary>
+	public CoopCareerState? PendingCareer { get; private set; }
+
+	/// <summary>The latest debrief the host sent, until the joiner takes it.</summary>
+	public CoopDebrief? PendingDebrief { get; private set; }
+
+	/// <summary>Hangar commands received from joiners since the last take.</summary>
+	public List<(byte Slot, CoopHangarCommand Command)> PendingHangarCommands { get; } = [];
+
+	/// <summary>Sound batches received from the host since the last take.</summary>
+	public List<CoopSoundEvent> PendingSounds { get; } = [];
+
+	/// <summary>Whether a joiner has joined since the host last sent the career.</summary>
+	public bool CareerNeeded { get; private set; }
+
 	/// <summary>Whether the match is paused by the host.</summary>
 	public bool MatchPaused { get; private set; }
+
+	/// <summary>
+	/// Drops snapshot, pause and event leftovers from the mission that just ended, so the next
+	/// load does not apply the previous world's last packet. This is HERCULAN's own path.
+	/// </summary>
+	internal void ClearMissionTraffic() {
+		LatestSnapshot = null;
+		MatchPaused = false;
+		PendingEvents.Clear();
+		PendingSounds.Clear();
+		LatestInputs.Clear();
+		_assembling.Clear();
+	}
 
 	/// <summary>Starts listening on <paramref name="port"/>.</summary>
 	public bool StartHost(int port) {
@@ -141,6 +169,71 @@ public sealed class CoopSession : IDisposable {
 		_hostPeer?.Send(CoopProtocol.WriteSquadOrder(order), DeliveryMethod.ReliableOrdered);
 	}
 
+	/// <summary>Sends the host-owned career to every joiner.</summary>
+	public void SendCareer(CoopCareerState state) {
+		if (Role != CoopRole.Host) {
+			return;
+		}
+
+		CareerNeeded = false;
+		SendToAll(CoopProtocol.WriteCareerState(state), DeliveryMethod.ReliableOrdered);
+	}
+
+	/// <summary>Sends the host-owned career to one joiner.</summary>
+	public void SendCareer(byte slot, CoopCareerState state) {
+		if (Role != CoopRole.Host || !_slotPeers.TryGetValue(slot, out var peer)) {
+			return;
+		}
+
+		try {
+			peer.Send(CoopProtocol.WriteCareerState(state), DeliveryMethod.ReliableOrdered);
+		} catch (TooBigPacketException) {
+			LastError = "A co-op packet exceeded the UDP size limit.";
+		}
+	}
+
+	/// <summary>Sends a hangar command this joiner asked the host to apply.</summary>
+	public void SendHangarCommand(CoopHangarCommand command) {
+		_hostPeer?.Send(CoopProtocol.WriteHangarCommand(command), DeliveryMethod.ReliableOrdered);
+	}
+
+	/// <summary>Sends the debrief the host just ran.</summary>
+	public void SendDebrief(CoopDebrief debrief) {
+		if (Role != CoopRole.Host) {
+			return;
+		}
+
+		SendToAll(CoopProtocol.WriteDebrief(debrief), DeliveryMethod.ReliableOrdered);
+	}
+
+	/// <summary>Takes the pending career.</summary>
+	public CoopCareerState? TakeCareer() {
+		var career = PendingCareer;
+		PendingCareer = null;
+		return career;
+	}
+
+	/// <summary>Takes the pending debrief.</summary>
+	public CoopDebrief? TakeDebrief() {
+		var debrief = PendingDebrief;
+		PendingDebrief = null;
+		return debrief;
+	}
+
+	/// <summary>Takes the hangar commands received since the last take.</summary>
+	public List<(byte Slot, CoopHangarCommand Command)> TakeHangarCommands() {
+		var commands = PendingHangarCommands.ToList();
+		PendingHangarCommands.Clear();
+		return commands;
+	}
+
+	/// <summary>Hands the joiner a career without a live peer. Tests only.</summary>
+	internal void SetCareerForTest(CoopCareerState state) => PendingCareer = state;
+
+	/// <summary>Hands the host a hangar command without a live peer. Tests only.</summary>
+	internal void QueueHangarCommandForTest(byte slot, CoopHangarCommand command) =>
+		PendingHangarCommands.Add((slot, command));
+
 	/// <summary>
 	/// Sends a snapshot to every joiner. Reliable-ordered lets LiteNetLib fragment a world that
 	/// does not fit in one UDP packet; unreliable chunks dropped or reordered and left the joiner
@@ -152,6 +245,22 @@ public sealed class CoopSession : IDisposable {
 		}
 
 		SendToAll(snapshot, DeliveryMethod.ReliableOrdered);
+	}
+
+	/// <summary>Sends the host tick's positional sounds to every joiner.</summary>
+	public void SendSounds(IReadOnlyList<CoopSoundEvent> sounds) {
+		if (Role != CoopRole.Host || sounds.Count == 0) {
+			return;
+		}
+
+		SendToAll(CoopProtocol.WriteSounds(sounds), DeliveryMethod.ReliableOrdered);
+	}
+
+	/// <summary>Takes the sound batches received since the last take.</summary>
+	public List<CoopSoundEvent> TakeSounds() {
+		var sounds = PendingSounds.ToList();
+		PendingSounds.Clear();
+		return sounds;
 	}
 
 	/// <summary>Sends an event to every joiner.</summary>
@@ -232,7 +341,10 @@ public sealed class CoopSession : IDisposable {
 				if (!welcome.Accepted) {
 					LastError = welcome.Reason;
 					peer.Disconnect();
+				} else {
+					AssignedSlot = welcome.Slot;
 				}
+
 				break;
 			case CoopMessage.Lobby when Role == CoopRole.Joiner:
 				var lobby = CoopProtocol.ReadLobby(binary);
@@ -252,6 +364,20 @@ public sealed class CoopSession : IDisposable {
 				if (_peerSlots.TryGetValue(peer, out byte orderSlot)) {
 					PendingSquadOrders.Add((orderSlot, CoopProtocol.ReadSquadOrder(binary)));
 				}
+				break;
+			case CoopMessage.CareerState when Role == CoopRole.Joiner:
+				PendingCareer = CoopProtocol.ReadCareerState(binary);
+				break;
+			case CoopMessage.HangarCommand when Role == CoopRole.Host:
+				if (_peerSlots.TryGetValue(peer, out byte hangarSlot)) {
+					PendingHangarCommands.Add((hangarSlot, CoopProtocol.ReadHangarCommand(binary)));
+				}
+				break;
+			case CoopMessage.Debrief when Role == CoopRole.Joiner:
+				PendingDebrief = CoopProtocol.ReadDebrief(binary);
+				break;
+			case CoopMessage.Sounds when Role == CoopRole.Joiner:
+				PendingSounds.AddRange(CoopProtocol.ReadSounds(binary));
 				break;
 			case CoopMessage.Snapshot when Role == CoopRole.Joiner:
 				LatestSnapshot = (byte[])data.Clone();
@@ -296,9 +422,10 @@ public sealed class CoopSession : IDisposable {
 
 		_peerSlots[peer] = slot;
 		_slotPeers[slot] = peer;
-		peer.Send(CoopProtocol.WriteWelcome(true, ""), DeliveryMethod.ReliableOrdered);
+		peer.Send(CoopProtocol.WriteWelcome(true, "", slot), DeliveryMethod.ReliableOrdered);
 		RefreshHostSeats();
 		BroadcastLobby(MissionName);
+		CareerNeeded = true;
 	}
 
 	private byte NextFreeSlot() {

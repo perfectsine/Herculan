@@ -172,7 +172,8 @@ public sealed partial class MechObject {
 				// The original tests the distance to the camera itself before it plays anything,
 				// rather than leaving the cutoff to foot2's own catalog range — which at 20480 is
 				// the looser of the two.
-				if (Position.ApproxDistanceTo(world.ListenerPosition) > FootfallAudibleRange) {
+				if (!world.EmitDistantFootfalls
+						&& Position.ApproxDistanceTo(world.ListenerPosition) > FootfallAudibleRange) {
 					continue;
 				}
 

@@ -135,7 +135,10 @@ sealed class MainMenuPanels {
 				_manual.Open();
 				break;
 			case ShellMainMenuButton.StartNewGame:
-				StartNewGame();
+				if (!Herculan.Es2.Net.CoopRuntime.IsJoiner) {
+					StartNewGame();
+				}
+
 				break;
 			case ShellMainMenuButton.Credits:
 				_movies.Credits();
@@ -144,19 +147,31 @@ sealed class MainMenuPanels {
 				Quit();
 				break;
 			case ShellMainMenuButton.PracticeMissions:
-				OpenPractice();
+				if (!Herculan.Es2.Net.CoopRuntime.IsJoiner) {
+					OpenPractice();
+				}
+
 				break;
 			case ShellMainMenuButton.Preferences:
 				OpenPreferences();
 				break;
 			case ShellMainMenuButton.SaveRestore:
-				OpenSaveRestore();
+				if (!Herculan.Es2.Net.CoopRuntime.IsJoiner) {
+					OpenSaveRestore();
+				}
+
 				break;
 			case ShellMainMenuButton.InstantAction:
-				InstantAction();
+				if (!Herculan.Es2.Net.CoopRuntime.IsJoiner) {
+					InstantAction();
+				}
+
 				break;
 			case ShellMainMenuButton.ContinueGame:
-				ContinueGame();
+				if (!Herculan.Es2.Net.CoopRuntime.IsJoiner) {
+					ContinueGame();
+				}
+
 				break;
 			case ShellMainMenuButton.ViewDemo:
 				ViewDemo();

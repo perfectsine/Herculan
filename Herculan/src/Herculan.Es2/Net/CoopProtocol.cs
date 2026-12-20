@@ -38,6 +38,18 @@ public enum CoopMessage : byte {
 
 	/// <summary>Joiner to host: a squad order the joiner's cockpit transmitted. Reliable.</summary>
 	SquadOrder = 10,
+
+	/// <summary>Host to joiners: the host-owned career, hangar and working files. Reliable.</summary>
+	CareerState = 11,
+
+	/// <summary>Joiner to host: a hangar repair, fit, queue, build or crew command. Reliable.</summary>
+	HangarCommand = 12,
+
+	/// <summary>Host to joiners: the debrief the host just ran. Reliable.</summary>
+	Debrief = 13,
+
+	/// <summary>Host to joiners: positional sounds the host tick played. Reliable.</summary>
+	Sounds = 14,
 }
 
 /// <summary>What an <see cref="CoopMessage.Event"/> carries.</summary>
@@ -117,10 +129,129 @@ public readonly record struct CoopInput(int Tick, MechControls Controls, int Tar
 public readonly record struct CoopSquadOrder(int RecipientSlot, byte Verb, int PointX, int PointY, int PointZ,
 	int SubjectIndex);
 
+/// <summary>The host-owned career a joiner adopts. This is HERCULAN's own path.</summary>
+/// <param name="InProgress">Whether the host has a game in progress.</param>
+/// <param name="Mode">The host's <see cref="Herculan.Es2.Shell.ShellCampaignMode"/>.</param>
+/// <param name="Save"><c>PlayerSave</c> bytes from <c>PlayerSaveTransform.Write</c>.</param>
+/// <param name="Script">The <c>script.dat</c> bytes, empty when the host has none.</param>
+/// <param name="Text">The <c>mission.str</c> bytes, empty when the host has none.</param>
+/// <param name="Player">The <c>player.mec</c> bytes, empty when the host has none.</param>
+public readonly record struct CoopCareerState(bool InProgress, byte Mode, byte[] Save, byte[] Script, byte[] Text,
+	byte[] Player);
+
+/// <summary>What a <see cref="CoopHangarCommand"/> does.</summary>
+public enum CoopHangarKind : byte {
+	/// <summary>Repair the selected component one level.</summary>
+	Repair = 1,
+
+	/// <summary>Repair the whole machine to 100.</summary>
+	RepairAll = 2,
+
+	/// <summary>Restore the shared repair snapshot.</summary>
+	CancelRepair = 3,
+
+	/// <summary>Fit a weapon into a hardpoint.</summary>
+	FitMount = 4,
+
+	/// <summary>Write a missile rack's guidance kind.</summary>
+	SetGuidance = 5,
+
+	/// <summary>Queue one unit of a weapon.</summary>
+	QueueWeapon = 6,
+
+	/// <summary>Take one queued unit of a weapon off.</summary>
+	DequeueWeapon = 7,
+
+	/// <summary>Take every queued unit of a weapon off.</summary>
+	ClearQueue = 8,
+
+	/// <summary>Sell the armory's whole stock of a weapon.</summary>
+	ScrapStock = 9,
+
+	/// <summary>Order a chassis into a bay.</summary>
+	Build = 10,
+
+	/// <summary>Scrap the machine in a bay.</summary>
+	ScrapBay = 11,
+
+	/// <summary>Assign a squad member to a crew row.</summary>
+	AssignCrew = 12,
+
+	/// <summary>Clear a crew row.</summary>
+	ClearCrew = 13,
+
+	/// <summary>Give the selected crew row's pilot a bay.</summary>
+	AssignBay = 14,
+}
+
+/// <summary>A hangar mutation a joiner asks the host to apply. This is HERCULAN's own path.</summary>
+/// <param name="Kind">The mutation.</param>
+/// <param name="Bay">The hangar bay, or -1.</param>
+/// <param name="Column">The repair list column.</param>
+/// <param name="Row">The repair, weapons, armory or crew row.</param>
+/// <param name="Hardpoint">The weapons hardpoint.</param>
+/// <param name="Weapon">The weapon id.</param>
+/// <param name="Chassis">The chassis type.</param>
+/// <param name="Member">The squad member.</param>
+/// <param name="Guidance">The guidance kind.</param>
+public readonly record struct CoopHangarCommand(CoopHangarKind Kind, int Bay = -1, int Column = 0, int Row = 0,
+	int Hardpoint = -1, int Weapon = 0, int Chassis = 0, int Member = -1, int Guidance = 0);
+
+/// <summary>The debrief a host sends joiners after a campaign or training mission. This is HERCULAN's own path.</summary>
+/// <param name="State">The debrief's next-state, or -1 when a training debrief leaves it alone.</param>
+/// <param name="Outcome"><c>results.dat</c>'s outcome.</param>
+/// <param name="SalvageAwarded">The salvage award in kilograms.</param>
+/// <param name="SalvageItems">The salvage pairs plus granted weapons.</param>
+/// <param name="PilotsLost">How many pilots the debrief lost.</param>
+/// <param name="MachinesScrapped">How many machines the debrief scrapped.</param>
+/// <param name="Text">The assembled debrief text.</param>
+/// <param name="Movie">The debrief movie id, or -1.</param>
+/// <param name="HasReport">Whether the report figures follow.</param>
+/// <param name="WeaponsRecovered">The report's recovered weapons.</param>
+/// <param name="PlayerHercs">The player's HERC kills.</param>
+/// <param name="PlayerBases">The player's base kills.</param>
+/// <param name="PlayerFlyers">The player's flyer kills.</param>
+/// <param name="SquadHercs">The squad's HERC kills.</param>
+/// <param name="SquadBases">The squad's base kills.</param>
+/// <param name="SquadFlyers">The squad's flyer kills.</param>
+public readonly record struct CoopDebrief(short State, short Outcome, int SalvageAwarded, int SalvageItems,
+	int PilotsLost, int MachinesScrapped, string Text, short Movie, bool HasReport, int WeaponsRecovered,
+	int PlayerHercs, int PlayerBases, int PlayerFlyers, int SquadHercs, int SquadBases, int SquadFlyers);
+
+/// <summary>What a relayed sound call does.</summary>
+public enum CoopSoundOp : byte {
+	/// <summary><see cref="ISoundSink.PlayAt"/>.</summary>
+	PlayAt = 1,
+
+	/// <summary><see cref="ISoundSink.Stop"/>.</summary>
+	Stop = 2,
+
+	/// <summary><see cref="ISoundSink.MoveTo"/>.</summary>
+	MoveTo = 3,
+
+	/// <summary><see cref="ISoundSink.SetPitch"/>.</summary>
+	SetPitch = 4,
+}
+
+/// <summary>One positional sound the host tick played, for joiners to hear from their own camera.</summary>
+/// <param name="Op">The sink call.</param>
+/// <param name="Id">The catalog id.</param>
+/// <param name="X">World X, for a placed sound.</param>
+/// <param name="Y">World Y, for a placed sound.</param>
+/// <param name="Z">World Z, for a placed sound.</param>
+/// <param name="Rate">Playback rate, for <see cref="CoopSoundOp.SetPitch"/>.</param>
+/// <param name="SourceIndex"><see cref="SimObject.ListIndex"/> of the sound's source, or -1.</param>
+/// <param name="HasReach">Whether <paramref name="Volume"/> and the ranges replace the catalog row.</param>
+/// <param name="Volume">Reach volume.</param>
+/// <param name="MinRange">Reach minimum range, or -1 when the row's own is used.</param>
+/// <param name="MaxRange">Reach cutoff.</param>
+public readonly record struct CoopSoundEvent(CoopSoundOp Op, int Id, int X, int Y, int Z, int Rate,
+	int SourceIndex, bool HasReach, int Volume, int MinRange, int MaxRange);
+
 /// <summary>Reads and writes the co-op messages.</summary>
 public static class CoopProtocol {
 	/// <summary>The protocol this build speaks. A mismatch is refused at <see cref="CoopMessage.Hello"/>.</summary>
-	public const ushort Version = 3;
+	public const ushort Version = 6;
 
 	/// <summary>The default UDP port.</summary>
 	public const int DefaultPort = 7777;
@@ -194,19 +325,23 @@ public static class CoopProtocol {
 	public static (ushort Version, string InstallStamp) ReadHello(BinaryReader reader) =>
 		(reader.ReadUInt16(), ReadString(reader));
 
-	/// <summary>Writes a Welcome.</summary>
-	public static byte[] WriteWelcome(bool accepted, string reason) {
+	/// <summary>Writes a Welcome. An accepted welcome carries the joiner's squad slot.</summary>
+	/// <param name="accepted">Whether the host accepted the join.</param>
+	/// <param name="reason">The refusal text, or empty when accepted.</param>
+	/// <param name="slot">The joiner's squad slot, 1–3. Ignored when the join is refused.</param>
+	public static byte[] WriteWelcome(bool accepted, string reason, byte slot = 0) {
 		using var stream = new MemoryStream();
 		using var writer = new BinaryWriter(stream);
 		writer.Write((byte)CoopMessage.Welcome);
 		writer.Write(accepted);
+		writer.Write(accepted ? slot : (byte)0);
 		WriteString(writer, reason);
 		return stream.ToArray();
 	}
 
 	/// <summary>Reads a Welcome.</summary>
-	public static (bool Accepted, string Reason) ReadWelcome(BinaryReader reader) =>
-		(reader.ReadBoolean(), ReadString(reader));
+	public static (bool Accepted, byte Slot, string Reason) ReadWelcome(BinaryReader reader) =>
+		(reader.ReadBoolean(), reader.ReadByte(), ReadString(reader));
 
 	/// <summary>Writes a Lobby.</summary>
 	public static byte[] WriteLobby(string hostName, string missionName, IReadOnlyList<CoopSeat> seats) {
@@ -298,6 +433,78 @@ public static class CoopProtocol {
 		reader.ReadInt32(), reader.ReadByte(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(),
 		reader.ReadInt32());
 
+	/// <summary>Writes a CareerState.</summary>
+	public static byte[] WriteCareerState(CoopCareerState state) {
+		using var stream = new MemoryStream();
+		using var writer = new BinaryWriter(stream);
+		writer.Write((byte)CoopMessage.CareerState);
+		writer.Write(state.InProgress);
+		writer.Write(state.Mode);
+		WriteBlob(writer, state.Save);
+		WriteBlob(writer, state.Script);
+		WriteBlob(writer, state.Text);
+		WriteBlob(writer, state.Player);
+		return stream.ToArray();
+	}
+
+	/// <summary>Reads a CareerState.</summary>
+	public static CoopCareerState ReadCareerState(BinaryReader reader) => new(
+		reader.ReadBoolean(), reader.ReadByte(), ReadBlob(reader), ReadBlob(reader), ReadBlob(reader),
+		ReadBlob(reader));
+
+	/// <summary>Writes a HangarCommand.</summary>
+	public static byte[] WriteHangarCommand(CoopHangarCommand command) {
+		using var stream = new MemoryStream();
+		using var writer = new BinaryWriter(stream);
+		writer.Write((byte)CoopMessage.HangarCommand);
+		writer.Write((byte)command.Kind);
+		writer.Write(command.Bay);
+		writer.Write(command.Column);
+		writer.Write(command.Row);
+		writer.Write(command.Hardpoint);
+		writer.Write(command.Weapon);
+		writer.Write(command.Chassis);
+		writer.Write(command.Member);
+		writer.Write(command.Guidance);
+		return stream.ToArray();
+	}
+
+	/// <summary>Reads a HangarCommand.</summary>
+	public static CoopHangarCommand ReadHangarCommand(BinaryReader reader) => new(
+		(CoopHangarKind)reader.ReadByte(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(),
+		reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
+
+	/// <summary>Writes a Debrief.</summary>
+	public static byte[] WriteDebrief(CoopDebrief debrief) {
+		using var stream = new MemoryStream();
+		using var writer = new BinaryWriter(stream);
+		writer.Write((byte)CoopMessage.Debrief);
+		writer.Write(debrief.State);
+		writer.Write(debrief.Outcome);
+		writer.Write(debrief.SalvageAwarded);
+		writer.Write(debrief.SalvageItems);
+		writer.Write(debrief.PilotsLost);
+		writer.Write(debrief.MachinesScrapped);
+		WriteString(writer, debrief.Text);
+		writer.Write(debrief.Movie);
+		writer.Write(debrief.HasReport);
+		writer.Write(debrief.WeaponsRecovered);
+		writer.Write(debrief.PlayerHercs);
+		writer.Write(debrief.PlayerBases);
+		writer.Write(debrief.PlayerFlyers);
+		writer.Write(debrief.SquadHercs);
+		writer.Write(debrief.SquadBases);
+		writer.Write(debrief.SquadFlyers);
+		return stream.ToArray();
+	}
+
+	/// <summary>Reads a Debrief.</summary>
+	public static CoopDebrief ReadDebrief(BinaryReader reader) => new(
+		reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(),
+		reader.ReadInt32(), ReadString(reader), reader.ReadInt16(), reader.ReadBoolean(), reader.ReadInt32(),
+		reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(),
+		reader.ReadInt32());
+
 	private static void WriteCockpit(BinaryWriter writer, CoopCockpit? cockpit) {
 		writer.Write(cockpit != null);
 		if (cockpit is not { } state) {
@@ -371,6 +578,47 @@ public static class CoopProtocol {
 	/// <summary>Reads an Event.</summary>
 	public static (CoopEventKind Kind, int Payload) ReadEvent(BinaryReader reader) =>
 		((CoopEventKind)reader.ReadByte(), reader.ReadInt32());
+
+	/// <summary>Writes a sound batch.</summary>
+	public static byte[] WriteSounds(IReadOnlyList<CoopSoundEvent> sounds) {
+		using var stream = new MemoryStream();
+		using var writer = new BinaryWriter(stream);
+		writer.Write((byte)CoopMessage.Sounds);
+		writer.Write(sounds.Count);
+		foreach (var sound in sounds) {
+			writer.Write((byte)sound.Op);
+			writer.Write(sound.Id);
+			writer.Write(sound.X);
+			writer.Write(sound.Y);
+			writer.Write(sound.Z);
+			writer.Write(sound.Rate);
+			writer.Write(sound.SourceIndex);
+			writer.Write(sound.HasReach);
+			writer.Write(sound.Volume);
+			writer.Write(sound.MinRange);
+			writer.Write(sound.MaxRange);
+		}
+
+		return stream.ToArray();
+	}
+
+	/// <summary>Reads a sound batch.</summary>
+	public static CoopSoundEvent[] ReadSounds(BinaryReader reader) {
+		int count = reader.ReadInt32();
+		if (count < 0 || count > 512) {
+			return [];
+		}
+
+		var sounds = new CoopSoundEvent[count];
+		for (int i = 0; i < count; i++) {
+			sounds[i] = new CoopSoundEvent((CoopSoundOp)reader.ReadByte(), reader.ReadInt32(),
+				reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(),
+				reader.ReadInt32(), reader.ReadBoolean(), reader.ReadInt32(), reader.ReadInt32(),
+				reader.ReadInt32());
+		}
+
+		return sounds;
+	}
 
 	/// <summary>Writes a Disconnect.</summary>
 	public static byte[] WriteDisconnect(byte slot) {

@@ -90,6 +90,10 @@ sealed class SaveRestoreTab {
 	// SAVE, SaveScreen_OnSave (00437bd3): the rename starts, and the pointer is taken onto the row so
 	// that keystrokes reach it. The row starts with the game's name where SaveNames gives one.
 	private void BeginRename() {
+		if (Herculan.Es2.Net.CoopRuntime.IsJoiner) {
+			return;
+		}
+
 		int slot = _saveScreen.SelectedSlot;
 		_saveScreen.BeginRename(_names.RenameFill(), _names.Font);
 		_widgets.Grab(new ShellHit(new ShellWidget(ShellWidgetKind.SaveRow, slot), ShellHandler.EditField));
@@ -108,6 +112,10 @@ sealed class SaveRestoreTab {
 	// the slot-10 autosave, then leave exactly as EXIT does on the tab-strip path, whichever way the
 	// screen was entered. It clears the campaign map's first-show flag (DAT_004778aa).
 	private void RestoreSelectedSlot() {
+		if (Herculan.Es2.Net.CoopRuntime.IsJoiner) {
+			return;
+		}
+
 		int slot = _saveScreen.SelectedSlot;
 		if (!_loop.LoadSlot(slot)) {
 			Console.WriteLine($"Slot {slot + 1} could not be read — nothing restored.");

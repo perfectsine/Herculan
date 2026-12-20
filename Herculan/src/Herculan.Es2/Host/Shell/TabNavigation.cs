@@ -87,7 +87,9 @@ sealed class TabNavigation {
 		// Tab 0's handler autosaves before it builds the menu; tab 1's writes where EXIT goes before it
 		// enters the screen.
 		if (id == ShellScreen.MainMenuTab) {
-			_game.AutoSave();
+			if (!Herculan.Es2.Net.CoopRuntime.IsJoiner) {
+				_game.AutoSave();
+			}
 		} else if (id == ShellScreen.SaveTab) {
 			_saveScreen.ExitTarget = ShellSaveExitTarget.TabStrip;
 		}

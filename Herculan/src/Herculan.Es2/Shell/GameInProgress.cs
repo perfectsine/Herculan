@@ -1,6 +1,7 @@
 using HercWorks.Core.Data.File.Sav;
 using Herculan.Engine;
 using Herculan.Es2.Content;
+using Herculan.Es2.Net;
 
 namespace Herculan.Es2.Shell;
 
@@ -114,7 +115,20 @@ public sealed class GameInProgress {
 		InProgress = true;
 		CampaignStage = game.CampaignStage;
 		MissionInStage = game.MissionInStage;
-		_saveScreen.CanSave = true;
+		_saveScreen.CanSave = !CoopRuntime.IsJoiner;
+	}
+
+	/// <summary>
+	/// Adopts a career the co-op host sent. The mode is taken without writing <c>prefs.cfg</c>, and
+	/// SAVE stays gated: a joiner does not write <c>sav\</c>. This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="game">The save the host sent.</param>
+	/// <param name="hangar">The hangar read from that save.</param>
+	/// <param name="files">The working files written into this install's <c>data\</c>.</param>
+	/// <param name="mode">The host's campaign mode.</param>
+	public void AdoptRemote(PlayerSave game, ShellHangar hangar, ShellWorkingFiles files, ShellCampaignMode mode) {
+		Mode = mode;
+		Adopt(game, hangar, files);
 	}
 
 	/// <summary>
@@ -141,7 +155,7 @@ public sealed class GameInProgress {
 	/// without a game in progress. Returns the slot's new directory entry, which the screen now shows.
 	/// </summary>
 	public ShellSaveSlot? Save(int slot, string? label) {
-		if (!InProgress || LoadedGame == null) {
+		if (CoopRuntime.IsJoiner || !InProgress || LoadedGame == null) {
 			return null;
 		}
 

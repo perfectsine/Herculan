@@ -127,8 +127,10 @@ public static class ShellSquadPanel {
 	/// <param name="selectedBay">The selected bay.</param>
 	/// <param name="pictures">The bay pictures, or null to draw none.</param>
 	/// <param name="outline">The weapons screen's socket outline, or null.</param>
+	/// <param name="bayMarks">Optional co-op seat tags, one per bay, drawn on the crew tab.</param>
 	public static void Paint(ShellSurface surface, HudFont? font, ShellText? text, ShellHangar hangar,
-			int selectedBay, ShellBayPictures? pictures = null, ShellGridPart? outline = null) {
+			int selectedBay, ShellBayPictures? pictures = null, ShellGridPart? outline = null,
+			IReadOnlyList<string?>? bayMarks = null) {
 		pictures?.Paint(surface, hangar, selectedBay, outline);
 		PaintReadout(surface, font, text, hangar, selectedBay);
 
@@ -139,7 +141,8 @@ public static class ShellSquadPanel {
 			text?.Text(TitleText), ShellTextAlign.Center, ShellChrome.FontInkColor);
 
 		for (int bay = 0; bay < ShellHangar.BayCount; bay++) {
-			PaintRow(surface, font, text, hangar, bay, bay == selectedBay);
+			string? mark = bayMarks != null && bay < bayMarks.Count ? bayMarks[bay] : null;
+			PaintRow(surface, font, text, hangar, bay, bay == selectedBay, mark);
 		}
 	}
 
@@ -187,7 +190,7 @@ public static class ShellSquadPanel {
 	/// machine still being built (<c>Squad_RefreshRowCrew</c>, <c>0043dad7</c>). The selected row's border is lit.
 	/// </summary>
 	private static void PaintRow(ShellSurface surface, HudFont? font, ShellText? text, ShellHangar hangar,
-			int bay, bool selected) {
+			int bay, bool selected, string? mark = null) {
 		var rect = RowRect(bay);
 		var machine = hangar.Bay(bay);
 		ShellChrome.PaintPanel(surface, rect, selected ? SelectedRowBorder : ShellChrome.InteriorColor,
@@ -204,6 +207,12 @@ public static class ShellSquadPanel {
 		Column(surface, font, rect, NameLeft, DashLeft, name, ShellTextAlign.Left, nameColor);
 		Column(surface, font, rect, DashLeft, PilotLeft, Dash, ShellTextAlign.Center, ShellChrome.FontInkColor);
 		Column(surface, font, rect, PilotLeft, rect.Width - 2, crew, ShellTextAlign.Left, RowTextColor);
+		if (mark != null) {
+			// No backing: Column fills the crew cell, and a second fill would wipe the pilot name.
+			ShellChrome.PaintText(surface,
+				new ShellRect(rect.X0 + PilotLeft, rect.Y0, rect.X0 + rect.Width - 2, rect.Y0 + rect.Height - 1),
+				font, mark, ShellTextAlign.Right, SelectedRowBorder);
+		}
 	}
 
 	private static void Column(ShellSurface surface, HudFont? font, ShellRect row, int left, int right,

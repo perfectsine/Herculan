@@ -1,6 +1,7 @@
 using HercWorks.Core.Data.Struct.Vshell.Hercs;
 using Herculan.Engine.Content;
 using Herculan.Es2.Content;
+using Herculan.Es2.Net;
 using Herculan.Es2.Shell;
 
 namespace Herculan.Es2.Host.Shell.Tabs;
@@ -45,6 +46,7 @@ sealed class HangarTabs {
 	// The weapons screen's pictures and prose.
 	private readonly ShellWeaponsArt _weaponsArt;
 	private ShellWeaponsScreen? _weaponsScreen;
+	private readonly CoopHangarApply _apply;
 
 	public HangarTabs(GameContent content, GameInProgress game, ShellDialogs dialogs, ShellScreen screen, WidgetEvents widgets,
 			int startBay, Action repaint) {
@@ -63,6 +65,7 @@ sealed class HangarTabs {
 		_crewPortraits = ShellCrewPortraits.Load(content);
 		_chassisCatalog = ShellBuildScreen.LoadCatalog(content);
 		_weaponsArt = ShellWeaponsArt.Load(content);
+		_apply = new CoopHangarApply(content);
 		if (_repairCosts == null) {
 			Console.Error.WriteLine($"No gam\\{ShellRepairCosts.ValuesResourceName} or gam\\{ShellRepairCosts.ChassisResourceName}"
 				+ " — the repair screen draws its labels and no cost figures.");
@@ -123,7 +126,31 @@ sealed class HangarTabs {
 	}
 
 	/// <summary>A new game in progress: the repair screen is built again over its hangar.</summary>
-	public void OnAdopted() => _repairScreen = NewRepairScreen();
+	public void OnAdopted() {
+		_repairScreen = NewRepairScreen();
+		_weaponsScreen?.Enter(_game.Hangar, _repairScreen.SelectedBay);
+		_buildScreen?.Enter(_game.Hangar, _repairScreen.SelectedBay);
+		_crewScreen?.Enter(_game.Hangar, _repairScreen.SelectedBay);
+		_armoryScreen?.Enter(_game.Hangar, _game.ManualWeaponBuild());
+	}
+
+	/// <summary>Applies a joiner's hangar command on the host and broadcasts the career.</summary>
+	/// <param name="command">The command.</param>
+	public void ApplyRemote(CoopHangarCommand command) {
+		if (!_apply.Apply(_game.Hangar, _game.ManualWeaponBuild(), command)) {
+			return;
+		}
+
+		int bay = _repairScreen.SelectedBay;
+		_repairScreen = NewRepairScreen();
+		_repairScreen.SelectBay(bay);
+		_weaponsScreen?.Enter(_game.Hangar, bay);
+		_buildScreen?.Enter(_game.Hangar, bay);
+		_crewScreen?.Enter(_game.Hangar, bay);
+		_armoryScreen?.Enter(_game.Hangar, _game.ManualWeaponBuild());
+		_repaint();
+		CoopRuntime.BroadcastCareer(_game);
+	}
 
 	/// <summary>The widget under a canvas point on one of these tabs, below the strip.</summary>
 	public ShellHit? HitAt(int tab, float canvasX, float canvasY) => tab switch {
@@ -181,27 +208,51 @@ sealed class HangarTabs {
 	// REPAIR (Repair_OnRepair, 00434b2d), REPAIR ALL (Repair_OnRepairAll, 00434c59) and CANCEL (Repair_OnCancel, 00434d73). Each refills the rows and the readout
 	// panels after it, which the repaint does here.
 	private void ClickRepairButton(ShellRepairButton button) {
-		switch (button) {
-			case ShellRepairButton.Repair:
-				_repairScreen.Repair();
-				break;
-			case ShellRepairButton.RepairAll:
-				_repairScreen.RepairAll();
-				break;
-			case ShellRepairButton.Cancel:
-				_repairScreen.Cancel();
-				break;
-			default:
-				return;
+		if (CoopRuntime.IsJoiner) {
+			var kind = button switch {
+				ShellRepairButton.Repair => CoopHangarKind.Repair,
+				ShellRepairButton.RepairAll => CoopHangarKind.RepairAll,
+				ShellRepairButton.Cancel => CoopHangarKind.CancelRepair,
+				_ => (CoopHangarKind)0,
+			};
+			if (kind != 0) {
+				CoopRuntime.SendHangarCommand(new CoopHangarCommand(kind, _repairScreen.SelectedBay,
+					_repairScreen.SelectedColumn, _repairScreen.SelectedRow));
+			}
+
+			return;
 		}
 
+		var hostKind = button switch {
+			ShellRepairButton.Repair => CoopHangarKind.Repair,
+			ShellRepairButton.RepairAll => CoopHangarKind.RepairAll,
+			ShellRepairButton.Cancel => CoopHangarKind.CancelRepair,
+			_ => (CoopHangarKind)0,
+		};
+		if (hostKind == 0) {
+			return;
+		}
+
+		_apply.Apply(_game.Hangar, _game.ManualWeaponBuild(), new CoopHangarCommand(hostKind, _repairScreen.SelectedBay,
+			_repairScreen.SelectedColumn, _repairScreen.SelectedRow));
+		HostHangarChanged(commit: false);
 		_repaint();
 	}
 
 	// A Squad Inventory row's handler, Squad_SelectBay (0043d64d), whose arm is the tab that is up.
 	private void ClickRoster(int bay) {
 		if (_screen.SelectedTab == ShellScreen.CrewTab) {
+			if (CoopRuntime.IsJoiner) {
+				if (_crewScreen != null) {
+					CoopRuntime.SendHangarCommand(new CoopHangarCommand(CoopHangarKind.AssignBay, bay,
+						Row: _crewScreen.SelectedRow));
+				}
+
+				return;
+			}
+
 			if (_crewScreen?.ClickRoster(bay) == true) {
+				HostHangarChanged();
 				_repaint();
 			}
 
@@ -241,10 +292,24 @@ sealed class HangarTabs {
 				_crewScreen.SelectRow(widget.Index);
 				break;
 			case ShellWidgetKind.CrewSquadPortrait:
+				if (CoopRuntime.IsJoiner) {
+					CoopRuntime.SendHangarCommand(new CoopHangarCommand(CoopHangarKind.AssignCrew,
+						_crewScreen.SelectedBay, Row: _crewScreen.SelectedRow, Member: widget.Index));
+					return;
+				}
+
 				_crewScreen.ClickPortrait(widget.Index);
+				HostHangarChanged();
 				break;
 			case ShellWidgetKind.CrewClear:
+				if (CoopRuntime.IsJoiner) {
+					CoopRuntime.SendHangarCommand(new CoopHangarCommand(CoopHangarKind.ClearCrew,
+						Row: _crewScreen.SelectedRow));
+					return;
+				}
+
 				_crewScreen.Clear();
+				HostHangarChanged();
 				break;
 			default:
 				return;
@@ -271,7 +336,14 @@ sealed class HangarTabs {
 			return;
 		}
 
+		if (CoopRuntime.IsJoiner) {
+			CoopRuntime.SendHangarCommand(new CoopHangarCommand(CoopHangarKind.Build, _buildScreen.SelectedBay,
+				Chassis: _buildScreen.SelectedChassis));
+			return;
+		}
+
 		_buildScreen.Build();
+		HostHangarChanged();
 		_repaint();
 	}
 
@@ -293,10 +365,18 @@ sealed class HangarTabs {
 
 		_dialogs.Scrap.Close();
 		if (button == ShellScrapDialogButton.Accept) {
+			if (CoopRuntime.IsJoiner) {
+				CoopRuntime.SendHangarCommand(new CoopHangarCommand(CoopHangarKind.ScrapBay, _dialogs.Scrap.Subject));
+				_repaint();
+				return;
+			}
+
 			_game.Hangar.Scrap(_dialogs.Scrap.Subject, _repairCosts);
 			if (_screen.SelectedTab == ShellScreen.RepairTab) {
 				_repairScreen.SelectBay(_game.Hangar.FirstBuiltBay());
 			}
+
+			HostHangarChanged();
 		}
 
 		_repaint();
@@ -309,9 +389,16 @@ sealed class HangarTabs {
 		_dialogs.WeaponScrap.Close();
 		if (button == ShellScrapDialogButton.Accept && _armoryScreen != null) {
 			int weapon = _dialogs.WeaponScrap.Subject;
+			if (CoopRuntime.IsJoiner) {
+				CoopRuntime.SendHangarCommand(new CoopHangarCommand(CoopHangarKind.ScrapStock, Weapon: weapon));
+				_repaint();
+				return;
+			}
+
 			_game.Hangar.ScrapStock(weapon, _armoryCatalog.ScrapValueTons(_game.Hangar, weapon));
 			_armoryCatalog.RefreshQueue(_game.Hangar, _game.ManualWeaponBuild());
 			_armoryScreen.RefreshAfterScrap();
+			HostHangarChanged();
 		}
 
 		_repaint();
@@ -341,7 +428,23 @@ sealed class HangarTabs {
 	// An inventory row's handler, one of the thunks from Arming_OnRow00 (00440300): Arming_SelectRow (0043f71c) with the
 	// fit armed, so with a hardpoint selected the row's weapon goes into it.
 	private void SelectWeaponsRow(int row) {
-		if (_weaponsScreen?.SelectRow(row, fit: true) == true) {
+		if (_weaponsScreen == null) {
+			return;
+		}
+
+		if (CoopRuntime.IsJoiner && _weaponsScreen.SelectedHardpoint != -1) {
+			CoopRuntime.SendHangarCommand(new CoopHangarCommand(CoopHangarKind.FitMount, _weaponsScreen.SelectedBay,
+				Hardpoint: _weaponsScreen.SelectedHardpoint, Weapon: ShellWeaponsScreen.WeaponOfRow(row)));
+			_weaponsScreen.SelectRow(row, fit: false);
+			_repaint();
+			return;
+		}
+
+		if (_weaponsScreen.SelectRow(row, fit: true)) {
+			if (_weaponsScreen.SelectedHardpoint != -1) {
+				HostHangarChanged();
+			}
+
 			_repaint();
 		}
 	}
@@ -374,7 +477,17 @@ sealed class HangarTabs {
 	}
 
 	private bool ShowWeaponsGuidance(int button) {
+		if (CoopRuntime.IsJoiner && _weaponsScreen is { SelectedHardpoint: >= 0 } weapons) {
+			int kind = button >= 0 && button < ShellWeaponsScreen.GuidanceKinds.Count
+				? ShellWeaponsScreen.GuidanceKinds[button] : 0;
+			CoopRuntime.SendHangarCommand(new CoopHangarCommand(CoopHangarKind.SetGuidance, weapons.SelectedBay,
+				Hardpoint: weapons.SelectedHardpoint, Guidance: kind));
+			_weaponsScreen.ShowGuidance(button);
+			return true;
+		}
+
 		_weaponsScreen!.ShowGuidance(button);
+		HostHangarChanged();
 		return true;
 	}
 
@@ -394,11 +507,23 @@ sealed class HangarTabs {
 			return;
 		}
 
+		if (CoopRuntime.IsJoiner && _game.ManualWeaponBuild() && row == _armoryScreen.SelectedRow) {
+			int weapon = ShellArmoryScreen.WeaponOfRow(row);
+			CoopRuntime.SendHangarCommand(new CoopHangarCommand(
+				_widgets.EventButton == ShellMouseButton.Left ? CoopHangarKind.QueueWeapon : CoopHangarKind.DequeueWeapon,
+				Weapon: weapon));
+			return;
+		}
+
 		bool changed = _widgets.EventButton == ShellMouseButton.Left
 			? _armoryScreen.ClickRow(row)
 			: _armoryScreen.RightClickRow(row);
 		if (!changed) {
 			return;
+		}
+
+		if (_game.ManualWeaponBuild() && row == _armoryScreen.SelectedRow) {
+			HostHangarChanged();
 		}
 
 		_repaint();
@@ -421,8 +546,27 @@ sealed class HangarTabs {
 			return;
 		}
 
+		if (CoopRuntime.IsJoiner) {
+			CoopRuntime.SendHangarCommand(new CoopHangarCommand(CoopHangarKind.ClearQueue,
+				Weapon: _armoryScreen.SelectedWeapon));
+			return;
+		}
+
 		_armoryScreen.Clear();
+		HostHangarChanged();
 		_repaint();
+	}
+
+	private void HostHangarChanged(bool commit = true) {
+		if (!CoopRuntime.IsHost) {
+			return;
+		}
+
+		if (commit) {
+			_apply.Commit();
+		}
+
+		CoopRuntime.BroadcastCareer(_game);
 	}
 
 	// Tab 6's entry. The bay it starts from is the one the previous tab left selected, SelectedBaySlot (00482ae5),
