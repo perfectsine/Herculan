@@ -100,7 +100,7 @@ public static class AiTargeting {
 
 		// The data-link shield: the order's own subject is off limits to the player's squad.
 		if (world.Mission.Objectives.SquadTargetHandling == MechObject.SquadTargetHandlingDataLink
-				&& self.Group is { Leader: { LocallyPiloted: true } } led
+				&& self.Group is { Leader: MechObject { IsPlayer: true } } led
 				&& ReferenceEquals(led.OrderTarget, candidate)) {
 			return false;
 		}

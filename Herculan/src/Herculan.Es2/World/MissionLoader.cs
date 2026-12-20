@@ -5,6 +5,7 @@ using HercWorks.Core.Io.Transform.Common;
 using Herculan.Engine.Content;
 using Herculan.Engine.Numerics;
 using Herculan.Es2.Content;
+using Herculan.Es2.Net;
 
 namespace Herculan.Es2.World;
 
@@ -623,7 +624,7 @@ public static class MissionLoader {
 			int slot = i < MissionPlacementRules.GroupMemberSlots && i < squadRefs.Length && squadRefs[i] >= 0
 				? squadRefs[i]
 				: -1;
-			var place = MissionPlacementRules.PlaceSquadMember(spawn.Setup, mechFormations, i);
+			var place = MissionPlacementRules.PlaceSquadMember(spawn.Setup, mechFormations, i, CoopRuntime.Active);
 
 			var placement = new MissionPlacement(
 				MissionUnitKind.Mech,

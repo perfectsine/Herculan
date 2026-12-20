@@ -94,6 +94,19 @@ public static class Launcher {
 				continue;
 			}
 
+			if (shellExit == ShellHost.JoinMissionExitCode) {
+				if (launched != null) {
+					SimulatorHost.Run(session, window, options, staging, launched, false, options.MusicTrackSelect + launches++);
+					window.Hold(null);
+					if (window.Closed || TerminationSignal.Requested) {
+						return 0;
+					}
+				}
+
+				state = shellExit;
+				continue;
+			}
+
 			if (shellExit == ShellHost.CustomMissionExitCode) {
 				if (launched != null) {
 					SimulatorHost.Run(session, window, options, staging, launched, false, options.MusicTrackSelect + launches++);

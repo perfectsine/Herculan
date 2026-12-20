@@ -76,8 +76,11 @@ public sealed partial class MissionGroup {
 	/// </summary>
 	public SimObject? Leader => _members.Count > 0 ? _members[0] : null;
 
-	/// <summary>Whether the group is led by the machine the player is flying.</summary>
-	public bool LedByPlayer => Leader is { LocallyPiloted: true };
+	/// <summary>
+	/// Whether the group is led by the mission player. In co-op that is the host, not a human-flown
+	/// squadmate: a joiner's machine is locally piloted and is not the leader.
+	/// </summary>
+	public bool LedByPlayer => Leader is MechObject { IsPlayer: true };
 
 	/// <summary><c>group+0x44</c> — the ten order slots, unset ones left null.</summary>
 	public IReadOnlyList<MissionOrder?> Orders => _orders;
@@ -116,6 +119,9 @@ public sealed partial class MissionGroup {
 	/// does not reset it; see docs/retail/simulation/player-waypoints.md.
 	/// </summary>
 	public int RouteCursor { get; private set; }
+
+	/// <summary>Writes the route cursor from a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkRouteCursor(int cursor) => RouteCursor = cursor;
 
 	/// <summary>
 	/// <c>Route_AdvanceCursor</c> (<c>0042313c</c>) — steps the cursor by one and <b>wraps it back to

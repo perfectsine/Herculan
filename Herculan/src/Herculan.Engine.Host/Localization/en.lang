@@ -240,6 +240,7 @@ menu.controller                Controller
 menu.keys                      Keys
 menu.editor                    Editor
 menu.custom_missions           Custom Missions
+menu.multiplayer               Multiplayer
 menu.game                      Game
 menu.switch_game               Switch to {0}
 menu.ask_at_startup            Ask at start-up
@@ -273,6 +274,18 @@ custom_missions.included_file  Mission bundle that comes with HERCULAN: {0}
 custom_missions.included       (included)
 custom_missions.cannot_delete_included This mission comes with HERCULAN and cannot be deleted.
 custom_missions.empty          There are no custom missions in {0}. The list shows each mission the mission editor saves there, and each .hcm mission bundle there. Import... adds a bundle.
+multiplayer.title              Multiplayer
+multiplayer.blurb              Host a LAN session, or join one by IP. Joiners fly the host's squadmates. Everyone needs the same Earthsiege 2 install.
+multiplayer.port               Port
+multiplayer.host               Host
+multiplayer.address            Address
+multiplayer.join               Join
+multiplayer.hosting            Hosting on {0}:{1}
+multiplayer.connected          Connected. Waiting for the host to launch.
+multiplayer.connecting         Connecting...
+multiplayer.empty_slot         empty
+multiplayer.slot               Slot {0}: {1}
+multiplayer.leave              Leave
 menu.about                     About
 pause.title                    Paused
 pause.resume                   Resume

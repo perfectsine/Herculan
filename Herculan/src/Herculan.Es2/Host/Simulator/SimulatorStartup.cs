@@ -128,6 +128,10 @@ static class SimulatorStartup {
 			musicDirectory: options.MusicDirectory, discImage: disc?.Image,
 			soundCfg: SoundCfg.Load(GameInstall.SoundCfgPath(installRoot)), volumes: AudioVolumes.Current);
 		audio.Attach(scene.World);
+		Herculan.Es2.Net.CoopRuntime.BindMission(scene);
+		if (Herculan.Es2.Net.CoopRuntime.IsHost) {
+			scene.World.Sounds = new Herculan.Es2.Net.CoopSoundSink(audio);
+		}
 		Console.WriteLine($"Audio: {audio.Status}");
 
 		if (scene.UnmodelledCount > 0) {
@@ -146,10 +150,7 @@ static class SimulatorStartup {
 				+ "drawing the terrain flat-shaded.");
 		}
 
-		var squadPlacements = scene.Objects
-			.Where(o => o.Placement.IsPlayerSquad && !ReferenceEquals(o.Object, scene.PlayerObject?.Object))
-			.Take(SquadCommChannel.SlotCount)
-			.ToList();
+		var squadPlacements = Herculan.Es2.Net.CoopRuntime.SquadMatesOf(scene, scene.LocalPilot);
 
 		// The install's own data\prefs.cfg — the same file the terrain draw distance is already read out of, and
 		// the same folder the mission's script.dat came from. The same folder holds keyjoy.cfg, the four
@@ -243,8 +244,8 @@ static class SimulatorStartup {
 			SoundAvailable = soundAvailable,
 			VoiceAvailable = voiceAvailable,
 			SquadPlacements = squadPlacements,
-			PilotingRazor = scene.PlayerObject is { Placement.TypeName: { } playerTypeName }
-				&& HercLUT.GetByAbbrev(playerTypeName)?.Id == ControlsPanel.RazorTypeIndex,
+			PilotingRazor = Herculan.Es2.Net.CoopRuntime.PilotTypeName(scene) is { } pilotTypeName
+				&& HercLUT.GetByAbbrev(pilotTypeName)?.Id == ControlsPanel.RazorTypeIndex,
 		};
 	}
 

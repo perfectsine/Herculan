@@ -28,6 +28,25 @@ public sealed class EffectPools {
 		_fireShapeFrames = framesPerShape.ToArray();
 	}
 
+	/// <summary>How many frames a fire root has, or 0 unbound. This is HERCULAN's own path.</summary>
+	internal int FireFrameCount(int shapeIndex) =>
+		shapeIndex >= 0 && shapeIndex < _fireShapeFrames.Length ? _fireShapeFrames[shapeIndex] : 0;
+
+	/// <summary>Replaces impact effects, debris and fires with the host's, for a joiner drawing from snapshots.</summary>
+	internal void ReplaceNetworkEffects(List<ImpactEffect> effects, List<DebrisObject> debris, List<FireEffect> fires) {
+		foreach (var effect in _effects) {
+			effect.Destruct();
+		}
+
+		_effects.Clear();
+		_debris.Clear();
+		_fires.Clear();
+		Lights.Clear();
+		_effects.AddRange(effects);
+		_debris.AddRange(debris);
+		_fires.AddRange(fires);
+	}
+
 	/// <summary>
 	/// The impact effects playing right now — the original's <c>g_ExplosionPool</c> (<c>004a96a2</c>), a pool
 	/// of its own that <c>Sim_MainTick</c> walks in the same effect-pool pass as the one

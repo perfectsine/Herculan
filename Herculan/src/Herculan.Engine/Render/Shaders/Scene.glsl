@@ -44,6 +44,8 @@ flat VARYING float vOutlineFillRamp;
 flat VARYING float vFacing;
 VARYING float vLightShade;
 VARYING float vViewDistance;
+VARYING vec3 vWorldNormal;
+VARYING vec3 vViewPosition;
 
 // A TSGouraudPoly corner's palette index: the ramp entry its own shade picks, looked up per vertex
 // and interpolated linearly in SCREEN space, as Raster_FillContourPolygon (004879c0) interpolates it
@@ -232,6 +234,8 @@ void main() {
 	}
 
 	vLightShade = min(shade, 255.0);
+	vWorldNormal = litNormal;
+	vViewPosition = viewPosition.xyz;
 
 	// A TSGouraudPoly corner's palette index, Raster_FillContourPolygon's per-vertex lookup: entry
 	// (shade * length) >> 8 of the ramp the surface names, which is the Gouraud block's alpha at
@@ -335,6 +339,10 @@ uniform bool uTextureEnabled;
 // Enhanced terrain: uTexture holds RGB rather than a palette index, and the baked shade byte
 // multiplies that colour. Off for every vanilla draw. See SceneItem.RgbTexture.
 uniform bool uRgbTexture;
+// A remeshed HERC: RGB albedo, sun plus a small ambient, retail fog. Off for every vanilla draw.
+// See SceneItem.EnhancedMesh.
+uniform bool uEnhancedMesh;
+uniform vec3 uLightDirection;
 uniform float uShadeRampRows;
 // The row of uShadeRampTable holding the palette straight through. See SurfaceRampTable.PaletteRow.
 uniform float uShadeRampPaletteRow;
@@ -722,7 +730,52 @@ void main() {
 	vec3 baseColor = vColor;
 	bool textured = uTextureEnabled && vTextured > 0.5;
 	bool texturedExact = false;
-	if (textured) {
+	if (uEnhancedMesh) {
+		// Remeshed HERC: sample RGB albedo when the vertex is textured, otherwise the vertex
+		// colour, and light with the mission sun plus a small ambient so shadowed plates are
+		// not ramp-black. Fog still applies below. Vanilla surfaces never take this branch.
+		vec3 albedo = vColor;
+		if (textured) {
+			vec2 uv = vUvWeight > 0.0 ? vUV / vUvWeight : vUV;
+			vec4 texel = texture(uTexture, uv);
+			if (texel.a < 0.5) {
+				discard;
+			}
+
+			albedo = texel.rgb;
+		}
+
+		// Retail stamps already carry panel lines, vents and the visor. A screen-space bump from
+		// the albedo's luminance turns those stamps into relief, and each material class takes
+		// its own spec. Vanilla surfaces never take this branch.
+		vec3 n = normalize(vWorldNormal);
+		float lum = dot(albedo, vec3(0.30, 0.59, 0.11));
+		float hx = dFdx(lum);
+		float hy = dFdy(lum);
+		n = normalize(n + vec3(-hx, -hy, 0.0) * 2.8);
+		float material = vShadeRamp;
+		float ndotl = max(dot(n, -normalize(uLightDirection)), 0.0);
+		float ambient = material > 0.5 && material < 1.5 ? 0.16 : 0.22;
+		float ao = clamp(1.0 - length(vec2(hx, hy)) * 3.5, 0.58, 1.0);
+		ao *= mix(0.84, 1.0, n.y * 0.5 + 0.5);
+		vec3 viewDir = normalize(-vViewPosition);
+		vec3 halfDir = normalize(-normalize(uLightDirection) + viewDir);
+		float specPower = material > 0.5 && material < 1.5 ? 64.0
+			: material > 1.5 && material < 2.5 ? 28.0
+			: material > 2.5 ? 6.0
+			: 12.0;
+		float specStrength = material > 0.5 && material < 1.5 ? 0.45
+			: material > 1.5 && material < 2.5 ? 0.28
+			: material > 2.5 ? 0.04
+			: 0.10;
+		float spec = pow(max(dot(n, halfDir), 0.0), specPower) * specStrength;
+		if (material > 0.5 && material < 1.5) {
+			albedo *= vec3(0.55, 0.62, 0.70);
+		}
+
+		baseColor = albedo * (ambient + (1.0 - ambient) * ndotl) * ao + vec3(spec);
+		texturedExact = true;
+	} else if (textured) {
 #ifdef TEXTURE_WALK
 		ivec2 walkAt;
 		int walked = uTextureWalk ? walkTexel(walkAt) : -1;

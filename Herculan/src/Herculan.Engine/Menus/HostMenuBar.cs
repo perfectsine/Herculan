@@ -25,6 +25,7 @@ namespace Herculan.Engine.Menus;
 /// <item>Accessibility.</item>
 /// <item>Editor, which leaves the shell for the mission editor, and is greyed over a mission.</item>
 /// <item>Custom Missions, over the shell only.</item>
+/// <item>Multiplayer, over the shell only.</item>
 /// <item>About.</item>
 /// </list>
 ///
@@ -44,6 +45,7 @@ public sealed class HostMenuBar : IEscapeMenu {
 	private readonly IMenuBarPanel? _developerMap;
 	private readonly Action? _openEditor;
 	private readonly IDrawnMenuBarPanel? _customMissions;
+	private readonly IDrawnMenuBarPanel? _multiplayer;
 	private readonly Func<bool>? _manualOpening;
 	private readonly GameMenu? _game;
 	private readonly PanelCentring _centring = new();
@@ -62,6 +64,7 @@ public sealed class HostMenuBar : IEscapeMenu {
 	/// <param name="debug">The Debug panel, which the host draws, or null for no item.</param>
 	/// <param name="scripting">The Mission Scripting window, which the host draws as it does the Debug panel, or null for no item.</param>
 	/// <param name="customMissions">The Custom Missions item's window, or null for a bar without the item.</param>
+	/// <param name="multiplayer">The Multiplayer item's window, or null for a bar without the item.</param>
 	/// <param name="accessibilitySettings">The settings the Accessibility window offers (<see cref="AccessibilityMenu"/>), or null for all.</param>
 	/// <param name="manualOpening">Whether the on-line manual is being opened, which the bar shows a notice for, or null for a bar without the notice.</param>
 	/// <param name="game">The "Game" menu, or null for a bar without it.</param>
@@ -69,11 +72,13 @@ public sealed class HostMenuBar : IEscapeMenu {
 	public HostMenuBar(LocalizationTable localization, KeyList? keys, TweaksMenu? tweaks, IDrawnMenuBarPanel? settings,
 			IDrawnMenuBarPanel? controller, IMenuBarPanel? debug = null, Action? openEditor = null, IMenuBarPanel? scripting = null,
 			IDrawnMenuBarPanel? customMissions = null, IReadOnlyCollection<A11ySettingDefinition<bool>>? accessibilitySettings = null,
-			Func<bool>? manualOpening = null, GameMenu? game = null, IMenuBarPanel? developerMap = null) {
+			Func<bool>? manualOpening = null, GameMenu? game = null, IMenuBarPanel? developerMap = null,
+			IDrawnMenuBarPanel? multiplayer = null) {
 		_localization = localization;
 		_developerMap = developerMap;
 		_openEditor = openEditor;
 		_customMissions = customMissions;
+		_multiplayer = multiplayer;
 		_manualOpening = manualOpening;
 		_game = game;
 		Tweaks = tweaks;
@@ -118,7 +123,7 @@ public sealed class HostMenuBar : IEscapeMenu {
 	public bool PanelOpen => Tweaks?.IsOpen == true || Settings?.IsOpen == true || Controller?.IsOpen == true || Keys?.IsOpen == true
 		|| Accessibility.IsOpen || About.IsOpen
 		|| Welcome.IsOpen || Update.IsOpen || Error.IsOpen || _debug?.IsOpen == true || _scripting?.IsOpen == true
-		|| _developerMap?.IsOpen == true || _customMissions?.IsOpen == true;
+		|| _developerMap?.IsOpen == true || _customMissions?.IsOpen == true || _multiplayer?.IsOpen == true;
 
 	/// <summary>Whether the bar or one of its panels is up.</summary>
 	public bool Up => Visible || PanelOpen;
@@ -195,6 +200,10 @@ public sealed class HostMenuBar : IEscapeMenu {
 			yield return ("menu.custom_missions", true, _customMissions.Open, null);
 		}
 
+		if (_multiplayer != null) {
+			yield return ("menu.multiplayer", true, _multiplayer.Open, null);
+		}
+
 		yield return ("menu.about", true, () => About.IsOpen = true, null);
 	}
 
@@ -246,6 +255,7 @@ public sealed class HostMenuBar : IEscapeMenu {
 			Error.Dismiss();
 			Settings?.BackOut();
 			_customMissions?.BackOut();
+			_multiplayer?.BackOut();
 			if (Keys != null) {
 				Keys.IsOpen = false;
 			}
@@ -324,6 +334,7 @@ public sealed class HostMenuBar : IEscapeMenu {
 		Accessibility.Draw(_centring.Condition);
 		About.Draw(_centring.Condition);
 		_customMissions?.Draw(owner, _centring.Condition);
+		_multiplayer?.Draw(owner, _centring.Condition);
 		Welcome.Draw(_centring.Condition);
 		Update.Draw(_centring.Condition);
 		// One modal at a time: an error raised under the welcome or the update notice waits for it to go.

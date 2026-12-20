@@ -73,7 +73,7 @@ public sealed class MissionScene {
 	// What Load read that building an object again, or dressing the scene in another theater, reads again.
 	private readonly GameContent _content;
 	private readonly TerrainMaterialTable _materials;
-	private readonly int _cockpitScheme;
+	private int _cockpitScheme;
 	private readonly SpawnTables _tables;
 
 	// The models every object is built from, in the theater's palette.
@@ -124,6 +124,42 @@ public sealed class MissionScene {
 
 	/// <summary>The player's HERC, or null when there is no player or it has no mech model.</summary>
 	public MechObject? PlayerMech => PlayerObject?.Object as MechObject;
+
+	/// <summary>
+	/// The machine this process's cockpit flies. In single-player this is <see cref="PlayerMech"/>.
+	/// In co-op a joiner flies a squadmate. This is HERCULAN's own bind.
+	/// </summary>
+	public MechObject? LocalPilot { get; set; }
+
+	/// <summary>Binds targeting and the local cockpit to <paramref name="pilot"/>.</summary>
+	public void BindPilot(MechObject? pilot) {
+		LocalPilot = pilot;
+		Targeting = pilot != null ? new TargetSelection(World, pilot) : null;
+	}
+
+	/// <summary>
+	/// Rebuilds the theater models through <paramref name="hercName"/>'s cockpit colour scheme.
+	/// Load installs the host player's scheme; a joiner flying a different chassis needs its own
+	/// before the meshes are uploaded. This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="hercName">The chassis whose <c>.DAT</c> names the scheme, or null to leave the load scheme.</param>
+	public void UseCockpitScheme(string? hercName) {
+		int scheme = CockpitPalette.ReadSchemeIndex(_content, hercName);
+		if (scheme == _cockpitScheme) {
+			return;
+		}
+
+		_cockpitScheme = scheme;
+		var library = new SceneModelLibrary(_content, Theater, _cockpitScheme);
+		var groundShapeModels = BindGroundShapes(library, Theater, World);
+		foreach (var sceneObject in Objects) {
+			(sceneObject.Model, sceneObject.Detail) = ModelOf(sceneObject.Placement, library, _tables.BaseTypes);
+		}
+
+		Models = MissionModels.Build(_content, Theater, _materials, library, World, Objects, groundShapeModels);
+		_library = library;
+		RebuildFlora(Objects.Select(placed => placed.Object));
+	}
 
 	/// <summary>
 	/// The player's target selection, or null with no player machine to select from — see

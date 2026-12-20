@@ -17,11 +17,11 @@ namespace Herculan.Es2.Sim;
 public partial class MechObject {
 	/// <summary>
 	/// Whether this machine is steered by its thinks rather than by <see cref="Controls"/>: every machine
-	/// but the player's, the original's own test (<c>mech != PlayerMech</c>), since
+	/// a human is not flying. Retail's test is <c>mech != PlayerMech</c>, since
 	/// <c>Sim_PollPlayerInput</c> runs the throttle path for <c>LocalPlayerMech</c> and nothing else. A
 	/// state with no think (<c>deciding</c>, <c>in limbo</c>) is still the AI's, and drives nothing.
 	/// </summary>
-	private bool UnderAiControl => !IsPlayer;
+	private bool UnderAiControl => !LocallyPiloted;
 
 	/// <summary>
 	/// <c>Ai_NavigationStep</c> (<c>0041d598</c>) — the movement half that <c>patrolling</c> and

@@ -327,6 +327,24 @@ public sealed class ShellBayMachine {
 	}
 
 	/// <summary>
+	/// A second machine with this one's chassis, fits and condition. Co-op uses it when a mission's
+	/// own squad is too small for the joiners. This is HERCULAN's own path.
+	/// </summary>
+	public ShellBayMachine Copy() {
+		var copy = new ShellBayMachine(ChassisType, MountCapacity, BuildPercent, BuildMissionsLeft,
+			(short[])_external.Clone(), (short[])_internal.Clone(), _overall, (short[])_hardpoint.Clone(),
+			new ShellWeaponUnit?[_mounts.Length]);
+		for (int slot = 0; slot < _mounts.Length; slot++) {
+			if (_mounts[slot] is { } unit) {
+				copy._mounts[slot] = new ShellWeaponUnit(unit.WeaponId, unit.FitCondition, unit.Condition,
+					unit.Guidance, unit.ClassIndex);
+			}
+		}
+
+		return copy;
+	}
+
+	/// <summary>
 	/// A machine of a chassis type with nothing fitted — <c>HercRecord_Ctor</c>
 	/// (<c>00410d7a</c>) then <c>Herc_SetType</c> (<c>00410fde</c>): built with no missions left, every
 	/// condition 100, and the capacity <c>Herc_CapacityForType</c> (<c>00410d54</c>) reads.

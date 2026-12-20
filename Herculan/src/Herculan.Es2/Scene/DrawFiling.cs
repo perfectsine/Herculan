@@ -114,7 +114,7 @@ public sealed class DrawFiling(MissionScene scene) {
 	public void Submit(GroundShapeLayer groundLayer, SimObject? cameraAttachedTo) {
 		var table = groundLayer.Objects;
 		table.Entries.Clear();
-		table.LocalPlayer = scene.PlayerMech;
+		table.LocalPlayer = scene.LocalPilot ?? scene.PlayerMech;
 		table.CameraAttachedTo = cameraAttachedTo;
 
 		Submit<BaseObject>();

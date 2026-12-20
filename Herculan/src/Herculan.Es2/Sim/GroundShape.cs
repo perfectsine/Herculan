@@ -30,6 +30,18 @@ public sealed class GroundShape {
 		Position = position;
 	}
 
+	/// <summary>Rebuilds a ground shape for a joiner drawing from snapshots. This is HERCULAN's own path.</summary>
+	internal static GroundShape ForNetwork(int shapeIndex, int shapeRadius, Vec3i position, int heading,
+			short pitch, short roll, int frame) {
+		var shape = new GroundShape(shapeIndex, shapeRadius, position) {
+			Heading = heading,
+			Frame = frame,
+		};
+		shape.Pitch = pitch;
+		shape.Roll = roll;
+		return shape;
+	}
+
 	/// <summary>Which root of the flat set it draws, fixed at construction.</summary>
 	public int ShapeIndex { get; }
 

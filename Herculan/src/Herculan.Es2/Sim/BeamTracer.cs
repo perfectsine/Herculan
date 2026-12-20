@@ -87,6 +87,16 @@ public sealed class BeamTracer {
 	}
 
 	/// <summary>
+	/// A presentation copy of a host tracer, for a joiner that draws from snapshots and does not tick.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	internal static BeamTracer ForNetwork(Vec3i start, Vec3i end, short subtypeId, int halfWidth,
+			SimRandom random, Vec3i spanStep, int spanCount) {
+		int travelled = spanCount <= 1 ? 0 : (spanCount - 1) * SpanLength + 1;
+		return new BeamTracer(start, end, subtypeId, halfWidth, random, spanStep, travelled);
+	}
+
+	/// <summary>
 	/// The length <c>Bullet_FireBurst</c> (<c>0040bf74</c>) cuts a straight beam into, one tracer object
 	/// per span.
 	/// </summary>

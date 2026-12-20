@@ -536,7 +536,7 @@ public sealed partial class MechObject : IFlightBody {
 	/// (<see cref="Audio.GameAudio.PowerUp"/>), and a destroyed one is silenced.
 	/// </summary>
 	private void UpdateEngineNote(SimWorld world) {
-		if (!IsPlayer || world.Sounds is not { } sounds) {
+		if (!LocallyPiloted || world.Sounds is not { } sounds) {
 			return;
 		}
 

@@ -224,11 +224,11 @@ public sealed class PilotControls {
 		// them below.
 		if (pilotInput && pilotMech != null) {
 			var built = pilotMech.Controls;
-			_scene.World.PlayerMissile.Steer = !_view.ControlsOnCamera && StickTurretPair
+			_view.Missile.Steer = !_view.ControlsOnCamera && StickTurretPair
 				? new MissileSteerInput(built.TorsoTwist, built.TorsoPitch, built.Fire)
 				: new MissileSteerInput(built.Turn, built.Throttle, built.Fire);
-		} else {
-			_scene.World.PlayerMissile.Steer = default;
+		} else if (_view.PilotMech != null) {
+			_view.Missile.Steer = default;
 		}
 
 		// The controls on the camera — the outside view's default, [Enter]'s swap and [Ctrl+T]'s hand-off —
@@ -276,7 +276,7 @@ public sealed class PilotControls {
 	/// scan as well as the release loop.</para>
 	/// </summary>
 	public MechControls TapeControls(InputTape.Frame frame, bool centerTorso, bool centerBody) {
-		if (_scene.World.PlayerMissile.TakeFireRowLatch()) {
+		if (_view.Missile.TakeFireRowLatch()) {
 			_fireRowLatched = true;
 		}
 
@@ -336,7 +336,7 @@ public sealed class PilotControls {
 		// The first button row's latch: a flown missile's end and a modal panel ask for it, and letting go
 		// of the row — [Space] and the stick's first button — drops it. While it holds, the trigger reads
 		// released and the axes are held below.
-		if (_scene.World.PlayerMissile.TakeFireRowLatch()) {
+		if (_view.Missile.TakeFireRowLatch()) {
 			_fireRowLatched = true;
 		}
 
@@ -369,7 +369,7 @@ public sealed class PilotControls {
 		// DAT_0049ebe5: the keyboard's first pair goes dead from the moment the first button row is
 		// latched while a missile is being flown until that row is let go, so the arrows steering the
 		// missile do not walk the machine off once it has gone.
-		if (_scene.World.PlayerMissile.Flown) {
+		if (_view.Missile.Flown) {
 			_missileKeyboardHold = 1;
 		}
 
@@ -385,7 +385,7 @@ public sealed class PilotControls {
 
 		// Flying the missile, the keyboard's pitch is the other way up unless keyjoy.cfg's Missile says
 		// Reverse. The stick's is left alone.
-		if (_scene.World.PlayerMissile.Flown && !Bindings.Keyjoy.ReverseMissile) {
+		if (_view.Missile.Flown && !Bindings.Keyjoy.ReverseMissile) {
 			keyboardAxes = keyboardAxes with { Throttle = (short)-keyboardAxes.Throttle };
 		}
 
@@ -446,7 +446,7 @@ public sealed class PilotControls {
 	/// </summary>
 	private bool FasterKeyboardAiming =>
 		TweakSettings.Current.GetSettingValue(TweakSettingDefinitions.FasterKeyboardAiming)
-		&& !Bindings.PilotingRazor && !_view.ControlsOnCamera && !_scene.World.PlayerMissile.Flown;
+		&& !Bindings.PilotingRazor && !_view.ControlsOnCamera && !_view.Missile.Flown;
 
 	/// <summary>
 	/// Whether keypad <c>-</c> and <c>+</c> are axis keys this frame: in a RAZOR, and not on the Heads-Down

@@ -67,6 +67,13 @@ public sealed class ShellHost : IDisposable {
 	public const int CustomMissionExitCode = -3;
 
 	/// <summary>
+	/// A joiner's exit code when the host starts a co-op mission, this engine's and outside retail's 0-6:
+	/// the shell closes with the handoff the host sent, which the caller runs, and the shell comes back
+	/// with no debrief.
+	/// </summary>
+	public const int JoinMissionExitCode = -4;
+
+	/// <summary>
 	/// The simulator's code for a destroyed player in <c>MissionModeFlag</c>, which the shell takes into the
 	/// debrief as it does 3. The simulator never returns it (<see cref="MissionResults.ExitCode"/>).
 	/// </summary>
@@ -76,6 +83,7 @@ public sealed class ShellHost : IDisposable {
 	private readonly bool _fromMission;
 	private readonly bool _startPractice;
 	private readonly bool _startWindowed;
+	private readonly string _installRoot;
 
 	private readonly ShellCanvas _canvas;
 	private readonly GameInProgress _game;
@@ -86,6 +94,7 @@ public sealed class ShellHost : IDisposable {
 	private readonly ShellOutcome _outcome = new();
 	private readonly FrontEndWindow _window;
 	private readonly CustomMissionsWindow _customMissions;
+	private readonly MultiplayerWindow _multiplayer;
 	private readonly PolledButtons _buttons = new(Key.Escape, Key.Space);
 	private readonly StartupScreen _startup;
 	private readonly ShellMovies _movies;
@@ -185,6 +194,7 @@ public sealed class ShellHost : IDisposable {
 		_startPractice = startPractice;
 		_startWindowed = startWindowed;
 		string installRoot = session.InstallRoot;
+		_installRoot = installRoot;
 		var disc = session.Disc;
 		Action repaint = Repaint;
 
@@ -240,8 +250,9 @@ public sealed class ShellHost : IDisposable {
 			_window!.CloseAfterFrame();
 		});
 		string dataDirectory = ShellWorkingFiles.DataDirectory(installRoot);
+		_multiplayer = new MultiplayerWindow(session.Localization, installRoot);
 		var menus = new ShellMenus(session, dataDirectory, () => _outcome.ExitCode = SettingsRestartCode,
-			() => _outcome.ExitCode = EditorExitCode, _customMissions);
+			() => _outcome.ExitCode = EditorExitCode, _customMissions, _multiplayer);
 		_window = new FrontEndWindow(window, "HERCULAN Engine — shell", screenshotPath, session.ImGuiFontPath,
 			session.ImGuiItalicFontPath, dataDirectory, menus);
 
@@ -351,6 +362,10 @@ public sealed class ShellHost : IDisposable {
 			_customMissions.Open();
 		}
 
+		if (Herculan.Es2.Net.CoopRuntime.Session != null) {
+			_multiplayer.Open();
+		}
+
 		// The startup's two intro movies (Shell_BuildScreensAndStart, 004012b0), played before the startup
 		// sequence — except after a demo, whose -X6 goes straight to the sequence, after a mission, whose -X3
 		// goes to the debrief, and after the Settings menu's restart, the editor or a custom mission, which go to the
@@ -380,6 +395,16 @@ public sealed class ShellHost : IDisposable {
 
 	private void OnUpdate(double delta) {
 		_audio.Update();
+		Herculan.Es2.Net.CoopRuntime.Session?.Poll();
+		if (Herculan.Es2.Net.CoopRuntime.Session is { Role: Herculan.Es2.Net.CoopRole.Joiner } joiner
+				&& joiner.TakeHandoff() is { } handoff) {
+			string dataDirectory = ShellWorkingFiles.DataDirectory(_installRoot);
+			string script = Herculan.Es2.Net.CoopRuntime.WriteHandoff(dataDirectory, handoff);
+			_outcome.Launch = new ShellLaunch(script, dataDirectory);
+			_outcome.ExitCode = JoinMissionExitCode;
+			_window.CloseAfterFrame();
+		}
+
 		_window.UpdatePadPointer(delta);
 		bool padA = _window.PadAHeld;
 		bool padAPressed = padA && !_padAHeld;
@@ -410,7 +435,9 @@ public sealed class ShellHost : IDisposable {
 		// Without the focus Shell_Main's loop skips everything in a pass but the message pump, so nothing
 		// is delivered and no alarm ticks: the startup sequence, the caret and the widgets all wait. The
 		// map's intro is its own loop once running (ShellMap_RunIntro, 0040146a), which does not test the flag.
-		if (!_window.HasFocus && _mission.IntroUp() == null) {
+		// A co-op session keeps the shell running without the focus, so the lobby and the handoff still
+		// go through while the other window is clicked.
+		if (!_window.HasFocus && _mission.IntroUp() == null && !Herculan.Es2.Net.CoopRuntime.Active) {
 			return;
 		}
 

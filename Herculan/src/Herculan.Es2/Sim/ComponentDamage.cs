@@ -90,6 +90,34 @@ public sealed class ComponentDamage {
 	/// <summary>Damage taken by each main component. <see cref="Destroyed"/> for one that has been lost.</summary>
 	public IReadOnlyList<short> Damage => _damage;
 
+	/// <summary>Damage taken by each dependent sub-piece. <see cref="Destroyed"/> for one that has been lost.</summary>
+	public IReadOnlyList<short> DependentDamage => _dependentDamage;
+
+	/// <summary>
+	/// Writes component and dependent damage from a co-op snapshot, and clears a destroyed
+	/// component's active flag. This is HERCULAN's own path.
+	/// </summary>
+	internal void ApplyNetworkDamage(IReadOnlyList<short> components, IReadOnlyList<short> dependents) {
+		int componentCount = Math.Min(_damage.Length, components.Count);
+		for (int i = 0; i < componentCount; i++) {
+			_damage[i] = components[i];
+			if (components[i] == Destroyed) {
+				_active[i] = false;
+				if (Piece(i) is { } piece) {
+					int sequence = SubShapeSequenceOf(piece.DebrisFlags);
+					if (sequence >= 0) {
+						CellFrames[sequence] = DestroyedCell;
+					}
+				}
+			}
+		}
+
+		int dependentCount = Math.Min(_dependentDamage.Length, dependents.Count);
+		for (int i = 0; i < dependentCount; i++) {
+			_dependentDamage[i] = dependents[i];
+		}
+	}
+
 	/// <summary>
 	/// Whether a main component is still standing — the original's active-flag array, which the hit
 	/// test consults before it will even test that component's spheres.

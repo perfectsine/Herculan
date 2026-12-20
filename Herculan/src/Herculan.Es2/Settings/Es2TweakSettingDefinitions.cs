@@ -177,6 +177,14 @@ public static class Es2TweakSettingDefinitions {
 	public static readonly TweakSettingDefinition<bool> EnhancedTerrain = new("tweak.enhanced_terrain", TweakCategory.Cosmetic, defaultValue: false, recommendedValue: false);
 
 	/// <summary>
+	/// Draw a chassis from a remeshed glTF when one is present under
+	/// <c>ENHANCED\hercs\{name}\{name}.gltf</c>. Off, every HERC is the original DTS mesh. A missing
+	/// file falls back to that mesh. Simulation, hardpoints, damage cells and the retail weapon
+	/// models stay as they are. See <see cref="Render.EnhancedHercs"/>.
+	/// </summary>
+	public static readonly TweakSettingDefinition<bool> EnhancedHercs = new("tweak.enhanced_hercs", TweakCategory.Cosmetic, defaultValue: false, recommendedValue: false);
+
+	/// <summary>
 	/// Scatter theater plants over open ground. Earthsiege 2 draws no flora; this is HERCULAN's own
 	/// cosmetic layer. Placement is a hash of the zone and the cell, so the simulation is unchanged.
 	/// Pads, roads, steep faces and the ground around structures stay clear. Replacement cards, when
@@ -354,6 +362,6 @@ public static class Es2TweakSettingDefinitions {
 		ChargeBarPowerLevel, FlashThroughSecondHit, ShowAltitudeTape, DropPodSoundFromPod, FixRepairDiagramSides,
 		FixTerrainHitPoint, FlyerIgnoresPlayerThrottle, StrandedStingrayClosesIn, GuardHoldsUntilDestroyed, SquadmatesJoinFight, FixAiBugs, FixGunsightDrag, FixRaptorIIPerspective, ResetCountersOnReplay, SquadmateClearOfTransport, FailWhileEngaged,
 		AutoFillSaveName, AutoSaveSlot10, ClearerSquadOrders, PlayLastMusicTrack, ShuffleMissionMusic, ChangePbwBeamHue, PerPixelDepthSorting,
-		EnhancedTerrain, TerrainFlora, ExtendedTerrainDistance,
+		EnhancedTerrain, EnhancedHercs, TerrainFlora, ExtendedTerrainDistance,
 	};
 }

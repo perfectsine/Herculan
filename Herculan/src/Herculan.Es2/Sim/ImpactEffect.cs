@@ -148,6 +148,14 @@ public sealed class ImpactEffect {
 	/// </summary>
 	public int Frame { get; private set; }
 
+	/// <summary>Rebuilds an impact effect for a joiner drawing from snapshots. This is HERCULAN's own path.</summary>
+	internal static ImpactEffect ForNetwork(short typeId, ExplosionCatalog catalog, ExplosionTypeEntry record,
+			int frameCount, Vec3i position, SimObject? owner, int frame, EffectLightField? lights = null) {
+		var effect = new ImpactEffect(typeId, catalog, record, frameCount, position, owner, lights);
+		effect.Frame = frame;
+		return effect;
+	}
+
 	/// <summary>
 	/// <c>Explosion_TickUpdate</c> (<c>0040813c</c>), called directly by <c>Sim_MainTick</c>. Sets <see cref="Finished"/> the
 	/// moment the flipbook wraps, so the animation plays exactly once; the effect is not freed here but

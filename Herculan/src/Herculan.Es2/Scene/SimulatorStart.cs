@@ -45,8 +45,9 @@ public sealed class SimulatorStart {
 	public required bool VoiceAvailable { get; init; }
 
 	/// <summary>
-	/// The squad: the player.mec entries other than the player's own, in file order — the order the comm boxes
-	/// are numbered in, and the three machines the original keeps in g_SquadmateMachines (004d044c).
+	/// The squad: the player.mec entries other than the machine this cockpit flies, in file order — the
+	/// order the comm boxes are numbered in. Retail keeps the host's squadmates in g_SquadmateMachines
+	/// (004d044c); a joiner's list is the host and the other joiners.
 	/// </summary>
 	public required IReadOnlyList<SceneObject> SquadPlacements { get; init; }
 

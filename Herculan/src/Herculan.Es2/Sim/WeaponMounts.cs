@@ -53,6 +53,57 @@ public sealed class WeaponMounts {
 	/// </summary>
 	public int Selected { get; private set; } = NoSelection;
 
+	/// <summary>Writes the armed mount from a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkSelected(int selected) => Selected = selected;
+
+	/// <summary>Writes chain, track and lock from a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkCockpit(int group, bool autoTrack, bool singleFire, IReadOnlyList<bool> missileLock) {
+		if (group >= 0 && group < _groups.Length) {
+			Group = group;
+		}
+
+		AutoTrack = autoTrack;
+		SingleFire = singleFire;
+		int n = Math.Min(_missileLock.Length, missileLock.Count);
+		for (int i = 0; i < n; i++) {
+			_missileLock[i] = missileLock[i];
+		}
+	}
+
+	/// <summary>Writes a joiner's weapon, chain and pod commands onto this machine. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkPilotCommands(int selected, int group, bool autoTrack, bool singleFire,
+			IReadOnlyList<short> chargeTargets, IReadOnlyList<bool> linked, IReadOnlyList<bool> podButtons,
+			IReadOnlyList<bool> chain) {
+		ApplyNetworkSelected(selected);
+		ApplyNetworkCockpit(group, autoTrack, singleFire, MissileLock);
+		ApplyNetworkChain(chain);
+		int n = Math.Min(_slots.Length, chargeTargets.Count);
+		for (int i = 0; i < n; i++) {
+			if (_slots[i] is not { } mount) {
+				continue;
+			}
+
+			mount.ChargeTarget = chargeTargets[i];
+			if (i < linked.Count) {
+				mount.Linked = linked[i];
+			}
+
+			if (i < podButtons.Count) {
+				mount.PodButton = podButtons[i];
+			}
+		}
+	}
+
+	/// <summary>Writes each fitted mount's ammo, charge, flash and damage flags from a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkMounts(IReadOnlyList<WorldMountState> mounts) {
+		int n = Math.Min(_slots.Length, mounts.Count);
+		for (int i = 0; i < n; i++) {
+			if (_slots[i] is { } mount) {
+				mount.ApplyNetworkMount(mounts[i]);
+			}
+		}
+	}
+
 	/// <summary>Which fire group the chain button has selected — <c>manager+0x1c</c>, zero at power-up.</summary>
 	public int Group { get; private set; }
 
@@ -193,6 +244,36 @@ public sealed class WeaponMounts {
 	public bool InCurrentGroup(int mountIndex) =>
 		Group >= 0 && Group < _groups.Length && mountIndex >= 0 && mountIndex < _groups[Group].Length
 			&& _groups[Group][mountIndex];
+
+	/// <summary>Whether a mount is in a named fire group. This is HERCULAN's own path.</summary>
+	internal bool InGroup(int group, int mountIndex) =>
+		group >= 0 && group < _groups.Length && mountIndex >= 0 && mountIndex < _groups[group].Length
+			&& _groups[group][mountIndex];
+
+	/// <summary>Writes fire-group membership from a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkChain(IReadOnlyList<bool> bits) {
+		int i = 0;
+		for (int group = 0; group < _groups.Length; group++) {
+			for (int mount = 0; mount < _groups[group].Length; mount++) {
+				if (i < bits.Count) {
+					_groups[group][mount] = bits[i++];
+				}
+			}
+		}
+	}
+
+	/// <summary>Fire-group membership, group-major. This is HERCULAN's own path.</summary>
+	internal bool[] CaptureNetworkChain() {
+		var bits = new bool[_groups.Length * (_slots.Length)];
+		int i = 0;
+		for (int group = 0; group < _groups.Length; group++) {
+			for (int mount = 0; mount < _slots.Length; mount++) {
+				bits[i++] = mount < _groups[group].Length && _groups[group][mount];
+			}
+		}
+
+		return bits;
+	}
 
 	/// <summary>The mount that owns a cockpit weapon row, or null when none does.</summary>
 	/// <param name="gaugeSlot">The row's gauge slot.</param>
@@ -628,7 +709,7 @@ public sealed class WeaponMounts {
 
 		if (owner.LocallyPiloted && armed.AmmoType == Rocket.PlayerFlownSubtype) {
 			ElectroOpticalFired = true;
-			world.PlayerMissile.Flown = true;
+			world.MissileStateOf(owner).Flown = true;
 		}
 
 		partner?.Fire(owner, world, freeShot);

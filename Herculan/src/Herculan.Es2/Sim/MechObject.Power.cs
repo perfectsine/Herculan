@@ -69,7 +69,7 @@ public sealed partial class MechObject {
 	/// fills and the weapons and shields draw down. Ranges 0 to <see cref="EnergyPoolMax"/>, starts
 	/// full.
 	/// </summary>
-	public short EnergyPool { get; private set; } = EnergyPoolMax;
+	public short EnergyPool { get; internal set; } = EnergyPoolMax;
 
 	/// <summary>This machine's shield array — the pool's sink once the weapon mounts have taken their share.</summary>
 	public ShieldCharge Shields { get; private set; } = new(0);
@@ -406,5 +406,5 @@ public sealed partial class MechObject {
 	/// priority ranking.</para>
 	/// </summary>
 	private short ChargeWeapons(short budget, SimWorld world) =>
-		Weapons.ChargeTick(budget, IsPlayer ? Weapons.Selected : WeaponMounts.NoSelection, this, world);
+		Weapons.ChargeTick(budget, LocallyPiloted ? Weapons.Selected : WeaponMounts.NoSelection, this, world);
 }

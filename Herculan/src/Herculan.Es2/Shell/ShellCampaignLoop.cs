@@ -5,6 +5,7 @@ using Herculan.Engine.Numerics;
 using Herculan.Engine.Settings;
 using Herculan.Es2.Content;
 using Herculan.Es2.Settings;
+using Herculan.Es2.Net;
 using Herculan.Es2.Sim;
 using Herculan.Es2.World;
 
@@ -195,9 +196,10 @@ public sealed class ShellCampaignLoop {
 			return null;
 		}
 
+		bool coop = CoopRuntime.IsHost;
 		var handoff = ShellTrainingLaunch.Load(DataDirectory, _content, _game.Options, _trainingRow,
 			missionPath ?? CareerMissionPath(), _instantActionSet, bound => _random.NextBelow(bound), _clearList, game,
-			_game.Hangar, out string? failure);
+			_game.Hangar, out string? failure, wholeSquad: coop, minimumSquad: coop ? CoopRuntime.NeededSquadSize : 1);
 		if (handoff == null) {
 			Console.WriteLine($"{label}: {failure}");
 			_game.ReportFailure(ShellFailure.MissionLoad, failure ?? string.Empty);

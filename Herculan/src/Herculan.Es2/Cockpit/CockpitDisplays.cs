@@ -107,7 +107,7 @@ public sealed class CockpitDisplays {
 
 		// The weapon panel, off the piloted machine's own mounts, which are already built, in cockpit-row
 		// order. See WeaponRowState.
-		if (art?.Gau is { } weaponGau && scene.PlayerMech is { } armedMech) {
+		if (art?.Gau is { } weaponGau && view.PilotMech is { } armedMech) {
 			Hud = Hud with {
 				Weapons = WeaponRowState.Build(armedMech.Weapons, weaponGau.WeaponListTotal, art.Strings),
 			};

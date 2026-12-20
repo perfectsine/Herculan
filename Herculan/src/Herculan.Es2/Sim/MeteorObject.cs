@@ -67,6 +67,18 @@ public sealed class MeteorObject {
 		Pitch = (short)SimTrig.Atan2(_velocity.Z, HorizontalSpeed);
 	}
 
+	/// <summary>Rebuilds a drop pod for a joiner drawing from snapshots. This is HERCULAN's own path.</summary>
+	internal static MeteorObject ForNetwork(Vec3i position, int heading, short pitch, bool landed,
+			int openProgress) {
+		var pod = new MeteorObject(position, null, new SimRandom());
+		pod.Position = position;
+		pod.Heading = heading;
+		pod.Pitch = pitch;
+		pod.Landed = landed;
+		pod.OpenProgress = openProgress;
+		return pod;
+	}
+
 	/// <summary>The group the pod delivers. Null for one carrying nothing, which nothing spawns.</summary>
 	public MissionGroup? Group { get; }
 
@@ -74,7 +86,7 @@ public sealed class MeteorObject {
 	public Vec3i Position { get; private set; }
 
 	/// <summary>Which way it flies — <c>obj+0x10</c>, drawn once at construction and never changed.</summary>
-	public int Heading { get; }
+	public int Heading { get; private set; }
 
 	/// <summary>
 	/// <c>obj+0x0c</c> — the nose angle, <c>atan2(2000, vz)</c> so the shape lies along its own fall

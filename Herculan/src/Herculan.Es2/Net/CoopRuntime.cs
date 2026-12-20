@@ -1,0 +1,481 @@
+using Herculan.Engine.Numerics;
+using Herculan.Es2.Cockpit;
+using Herculan.Es2.Scene;
+using Herculan.Es2.Sim;
+using Herculan.Es2.Sim.Ai;
+using Herculan.Es2.World;
+
+namespace Herculan.Es2.Net;
+
+/// <summary>
+/// The process-wide co-op session and the mission bind that follows from it. Vanilla single-player
+/// leaves <see cref="Session"/> null. This is HERCULAN's own path.
+/// </summary>
+public static class CoopRuntime {
+	private static byte[]? _previousSnapshot;
+	private static byte[]? _currentSnapshot;
+	private static bool _loggedFirstSnapshot;
+	private static byte[]? _loggedFailedSnapshot;
+	private static readonly List<int> _pendingSays = [];
+	private static readonly List<int> _pendingCommandSays = [];
+	private static int _lastJoinerSelected = WeaponMounts.NoSelection;
+	private static bool _lastJoinerSingleFire;
+	private static bool _awaitingHostWeaponEcho;
+	private static readonly Dictionary<byte, (int Selected, bool SingleFire)> _lastAppliedJoinerWeapon = [];
+
+	/// <summary>The live session, or null in single-player.</summary>
+	public static CoopSession? Session { get; set; }
+
+	/// <summary>Who this process is.</summary>
+	public static CoopRole Role => Session?.Role ?? CoopRole.None;
+
+	/// <summary>Whether this process is a joiner in a live session.</summary>
+	public static bool IsJoiner => Role == CoopRole.Joiner;
+
+	/// <summary>Whether this process is the host of a live session.</summary>
+	public static bool IsHost => Role == CoopRole.Host;
+
+	/// <summary>Whether a co-op session is up.</summary>
+	public static bool Active => Session != null && Role != CoopRole.None;
+
+	/// <summary>
+	/// How many squad machines a co-op host must field: the host, plus one for each occupied joiner
+	/// slot, capped at <see cref="CoopProtocol.MaxPlayers"/>. This is HERCULAN's own path.
+	/// </summary>
+	public static int NeededSquadSize =>
+		IsHost && Session != null
+			? Math.Min(CoopProtocol.MaxPlayers, 1 + Session.OccupiedJoinerSlots.Count)
+			: 1;
+
+	/// <summary>The machine this process flies in the loaded mission, or the host's player machine.</summary>
+	public static MechObject? PilotOf(MissionScene scene) {
+		if (!IsJoiner || Session == null) {
+			return scene.PlayerMech;
+		}
+
+		return SquadMachine(scene, Session.AssignedSlot);
+	}
+
+	/// <summary>The chassis name of the machine this process flies.</summary>
+	public static string? PilotTypeName(MissionScene scene) {
+		var pilot = PilotOf(scene);
+		if (pilot == null) {
+			return scene.Mission.Player?.TypeName;
+		}
+
+		return scene.Objects.FirstOrDefault(o => ReferenceEquals(o.Object, pilot))?.Placement.TypeName
+			?? pilot.TypeName;
+	}
+
+	/// <summary>
+	/// Marks occupied joiner slots human-piloted and binds the cockpit's machine. Call after the
+	/// scene loads.
+	/// </summary>
+	public static void BindMission(MissionScene scene) {
+		_previousSnapshot = null;
+		_currentSnapshot = null;
+		_loggedFirstSnapshot = false;
+		_loggedFailedSnapshot = null;
+		_pendingSays.Clear();
+		_pendingCommandSays.Clear();
+		_lastJoinerSelected = WeaponMounts.NoSelection;
+		_lastJoinerSingleFire = false;
+		_awaitingHostWeaponEcho = false;
+		_lastAppliedJoinerWeapon.Clear();
+		if (Session == null) {
+			scene.LocalPilot = scene.PlayerMech;
+			return;
+		}
+
+		if (IsHost) {
+			foreach (byte slot in Session.OccupiedJoinerSlots) {
+				if (SquadMachine(scene, slot) is { } mate) {
+					mate.HumanPiloted = true;
+					mate.Weapons.BuildGauges();
+				}
+			}
+		}
+
+		if (IsJoiner && PilotOf(scene) is { IsPlayer: false } joinerMate) {
+			joinerMate.HumanPiloted = true;
+			joinerMate.Weapons.BuildGauges();
+			_lastJoinerSelected = joinerMate.Weapons.Selected;
+			_lastJoinerSingleFire = joinerMate.Weapons.SingleFire;
+		}
+
+		scene.BindPilot(PilotOf(scene));
+		if (IsJoiner) {
+			scene.UseCockpitScheme(PilotTypeName(scene));
+		}
+
+		if (Active) {
+			Console.WriteLine($"Co-op {Role}: slot {Session.AssignedSlot}, flying {PilotOf(scene)?.Name ?? "none"}.");
+		}
+	}
+
+	/// <summary>
+	/// The player-squad machines this cockpit treats as squadmates: every seated machine except the
+	/// one being flown, in <c>player.mec</c> order. The host therefore sees the joiners, and a joiner
+	/// sees the host and the other joiners. This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="scene">The loaded mission.</param>
+	/// <param name="pilot">The machine this process flies, or null to take the host.</param>
+	public static IReadOnlyList<SceneObject> SquadMatesOf(MissionScene scene, SimObject? pilot) {
+		var local = pilot ?? scene.LocalPilot ?? scene.PlayerObject?.Object;
+		return scene.Objects
+			.Where(o => o.Placement.IsPlayerSquad && !ReferenceEquals(o.Object, local))
+			.Take(SquadCommChannel.SlotCount)
+			.ToList();
+	}
+
+	/// <summary>The squad machine in <paramref name="slot"/> 1–3, or null.</summary>
+	public static MechObject? SquadMachine(MissionScene scene, byte slot) {
+		if (slot is < 1 or > 3 || scene.PlayerMech is not { } host) {
+			return null;
+		}
+
+		var mates = scene.Objects
+			.Select(o => o.Object)
+			.OfType<MechObject>()
+			.Where(mech => mech.Group is { LedByPlayer: true } && !ReferenceEquals(mech, host))
+			.ToList();
+		int index = slot - 1;
+		return index < mates.Count ? mates[index] : null;
+	}
+
+	/// <summary>Reads the four handoff files beside <paramref name="scriptPath"/>.</summary>
+	public static (byte[] Script, byte[] Player, byte[] Counters, byte[] Text) ReadHandoff(string scriptPath) {
+		string folder = Path.GetDirectoryName(scriptPath) ?? ".";
+		return (
+			File.ReadAllBytes(scriptPath),
+			ReadOrEmpty(Path.Combine(folder, MissionLoader.PlayerFileName)),
+			ReadOrEmpty(Path.Combine(folder, MissionLoader.CountersFileName)),
+			ReadOrEmpty(Path.Combine(folder, MissionLoader.TextFileName)));
+	}
+
+	/// <summary>Writes a received handoff into <paramref name="dataDirectory"/> and returns the script path.</summary>
+	public static string WriteHandoff(string dataDirectory, CoopHandoff handoff) {
+		Directory.CreateDirectory(dataDirectory);
+		string script = Path.Combine(dataDirectory, MissionLoader.ScriptFileName);
+		File.WriteAllBytes(script, handoff.Script);
+		File.WriteAllBytes(Path.Combine(dataDirectory, MissionLoader.PlayerFileName), handoff.Player);
+		File.WriteAllBytes(Path.Combine(dataDirectory, MissionLoader.CountersFileName), handoff.Counters);
+		if (handoff.Text.Length > 0) {
+			File.WriteAllBytes(Path.Combine(dataDirectory, MissionLoader.TextFileName), handoff.Text);
+		}
+
+		return script;
+	}
+
+	/// <summary>Host: poll joiners and write their latest input onto the squad machines they fly.</summary>
+	public static void ApplyJoinerInputs(SimWorld world, MissionScene scene) {
+		if (Session is not { Role: CoopRole.Host } session) {
+			return;
+		}
+
+		session.Poll();
+		foreach (byte slot in session.OccupiedJoinerSlots) {
+			if (SquadMachine(scene, slot) is not { } mate) {
+				continue;
+			}
+
+			mate.HumanPiloted = true;
+			if (session.LatestInputs.TryGetValue(slot, out var input)) {
+				mate.Controls = input.Controls;
+				mate.MissileState.Steer = input.Steer;
+				mate.SetScanner(input.Scanner);
+				if (input.TargetIndex >= 0) {
+					mate.Target = world.Objects.FirstOrDefault(obj => obj.ListIndex == input.TargetIndex);
+				}
+
+				if (input.Cockpit is { } cockpit) {
+					ApplyCockpit(mate, cockpit, applySelection: JoinerWeaponCommandChanged(slot, cockpit));
+				}
+			}
+		}
+
+		foreach (var (slot, order) in session.PendingSquadOrders) {
+			ApplySquadOrder(world, scene, slot, order);
+		}
+
+		session.PendingSquadOrders.Clear();
+	}
+
+	/// <summary>Host: reclaim empty slots, advance human-mate weapon chains, send a snapshot, and replicate objective posts.</summary>
+	public static void HostTick(SimWorld world, MissionScene scene) {
+		if (Session is not { Role: CoopRole.Host } session) {
+			return;
+		}
+
+		session.Poll();
+		for (byte slot = 1; slot <= 3; slot++) {
+			if (SquadMachine(scene, slot) is not { } mate) {
+				continue;
+			}
+
+			if (session.OccupiedJoinerSlots.Contains(slot)) {
+				mate.HumanPiloted = true;
+			} else if (mate.HumanPiloted) {
+				mate.HumanPiloted = false;
+			}
+
+			if (mate.HumanPiloted && !mate.Removed && !mate.AwaitingDeployment) {
+				AdvanceMateChain(mate);
+			}
+		}
+
+		session.SendSnapshot(WorldSnapshot.Write(world));
+		foreach (int message in _pendingSays) {
+			session.SendEvent(CoopEventKind.ComputerSay, message);
+		}
+
+		foreach (int message in _pendingCommandSays) {
+			session.SendEvent(CoopEventKind.CommandSay, message);
+		}
+
+		_pendingSays.Clear();
+		_pendingCommandSays.Clear();
+	}
+
+	/// <summary>Joiner: send input and apply the latest snapshot without ticking.</summary>
+	public static void JoinerPresent(SimWorld world, MissionScene scene, MechObject? pilot, float alpha) {
+		if (Session is not { Role: CoopRole.Joiner } session) {
+			return;
+		}
+
+		session.Poll();
+		if (pilot != null) {
+			session.SendInput(new CoopInput((int)world.TickCount, pilot.Controls, pilot.Target?.ListIndex ?? -1,
+				pilot.MissileState.Steer, pilot.Scanner, CaptureCockpit(pilot)));
+		}
+
+		if (session.LatestSnapshot is { } snapshot) {
+			if (!ReferenceEquals(snapshot, _currentSnapshot)) {
+				_previousSnapshot = _currentSnapshot;
+				_currentSnapshot = snapshot;
+			}
+
+			try {
+				bool localScanner = pilot?.Scanner ?? false;
+				CoopCockpit? localCockpit = pilot == null ? null : CaptureCockpit(pilot);
+				MechObject.LocalTorso? localTorso = pilot?.CaptureLocalTorso();
+				WorldSnapshot.Apply(world, snapshot, _previousSnapshot, alpha);
+				pilot?.SetScanner(localScanner);
+				if (pilot != null && localCockpit is { } cockpit) {
+					int snapshotSelected = pilot.Weapons.Selected;
+					bool snapshotSingleFire = pilot.Weapons.SingleFire;
+					bool localWeaponCommand = cockpit.Selected != _lastJoinerSelected
+						|| cockpit.SingleFire != _lastJoinerSingleFire;
+					ApplyCockpit(pilot, cockpit);
+					if (localWeaponCommand) {
+						_awaitingHostWeaponEcho = true;
+					}
+
+					if (_awaitingHostWeaponEcho && HostEchoedWeaponCommand(pilot, cockpit, snapshotSelected)) {
+						_awaitingHostWeaponEcho = false;
+					}
+
+					if (!_awaitingHostWeaponEcho) {
+						pilot.Weapons.ApplyNetworkSelected(snapshotSelected);
+						pilot.Weapons.ApplyNetworkCockpit(pilot.Weapons.Group, pilot.Weapons.AutoTrack,
+							snapshotSingleFire, pilot.Weapons.MissileLock);
+					}
+
+					_lastJoinerSelected = pilot.Weapons.Selected;
+					_lastJoinerSingleFire = pilot.Weapons.SingleFire;
+					pilot.Weapons.PushGaugeStates();
+					if (localTorso is { } torso) {
+						pilot.RestoreLocalTorso(torso);
+					}
+
+					if (alpha >= 1f && !session.MatchPaused) {
+						pilot.PresentLocalTorso(world);
+					} else {
+						pilot.ApplyNetworkAnimation(pilot.Thread?.Capture());
+					}
+				}
+				if (!_loggedFirstSnapshot) {
+					_loggedFirstSnapshot = true;
+					Console.WriteLine($"Co-op joiner applied first snapshot ({snapshot.Length} bytes) at tick {world.TickCount}.");
+				}
+			} catch (Exception ex) {
+				if (!ReferenceEquals(snapshot, _loggedFailedSnapshot)) {
+					_loggedFailedSnapshot = snapshot;
+					Console.Error.WriteLine($"Co-op snapshot apply failed ({snapshot.Length} bytes): {ex.Message}");
+				}
+			}
+		} else if (pilot != null && alpha >= 1f && !session.MatchPaused) {
+			pilot.PresentLocalTorso(world);
+		}
+
+		foreach (var (kind, payload) in session.PendingEvents) {
+			if (kind == CoopEventKind.ComputerSay) {
+				world.Sounds?.Say(payload);
+			} else if (kind == CoopEventKind.CommandSay) {
+				world.Sounds?.CommandSay(payload);
+			} else if (kind == CoopEventKind.MissionEnd) {
+				var ending = (MissionStatus)payload;
+				world.Mission.NoteMatchEnd(quitGame: false, ending);
+				if (world.Mission.PendingAlert == MissionStatus.None) {
+					world.Mission.PendingAlert = ending;
+				}
+			} else if (kind == CoopEventKind.SlotReclaimed) {
+				if (SquadMachine(scene, (byte)payload) is { } dropped) {
+					dropped.HumanPiloted = false;
+				}
+			}
+		}
+
+		session.PendingEvents.Clear();
+	}
+
+	/// <summary>Sends a squad order from a joiner's cockpit to the host. This is HERCULAN's own path.</summary>
+	/// <param name="recipientSlot">The [F7] squad slot, or -1 for a FLASH COMM broadcast.</param>
+	/// <param name="message">The order the cockpit built.</param>
+	public static void SendSquadOrder(int recipientSlot, SquadOrderMessage message) {
+		if (Session is not { Role: CoopRole.Joiner } session) {
+			return;
+		}
+
+		session.SendSquadOrder(new CoopSquadOrder(recipientSlot, (byte)message.Verb,
+			message.Point.X, message.Point.Y, message.Point.Z, message.Subject?.ListIndex ?? -1));
+	}
+
+	/// <summary>Records a computer line the host should replicate.</summary>
+	public static void NoteComputerSay(int messageId) {
+		if (IsHost && IsObjectiveMessage(messageId)) {
+			_pendingSays.Add(messageId);
+		}
+	}
+
+	/// <summary>Records a mission computer post the host should replicate.</summary>
+	public static void NoteCommandSay(int messageId) {
+		if (IsHost) {
+			_pendingCommandSays.Add(messageId);
+		}
+	}
+
+	/// <summary>Whether a <c>SYSTEM.STR</c> id is an objective or data-link line joiners should hear.</summary>
+	public static bool IsObjectiveMessage(int messageId) => messageId is
+		Content.SystemMessages.MissionFailed
+		or Content.SystemMessages.MissionSuccessful
+		or Content.SystemMessages.MissionTargetDetected
+		or Content.SystemMessages.ApproachingZoneBoundary
+		or Content.SystemMessages.RulesOfEngagementViolated
+		or Content.SystemMessages.WaypointReached
+		or Content.SystemMessages.EngagingDataLink
+		or Content.SystemMessages.EngagingDataLink + 1
+		or Content.SystemMessages.TransferringData
+		or Content.SystemMessages.EngagingDataLink + 3
+		or Content.SystemMessages.DataTransferAborted;
+
+	/// <summary>
+	/// Host: write the match ending onto the world, send a last snapshot, and tell joiners the
+	/// mission is over. Call before the host window closes so joiners can return to the shell.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="world">The host's live world.</param>
+	/// <param name="quitGame">Whether the host left the game as well as the mission.</param>
+	/// <param name="endStatus">The status-alert row the host ended on, or -1 when none was shown.</param>
+	public static void HostEndMatch(SimWorld world, bool quitGame, int endStatus) {
+		if (!IsHost || Session == null) {
+			return;
+		}
+
+		var status = endStatus >= 0 ? (MissionStatus)endStatus : world.Mission.Objectives.Status;
+		if (status == MissionStatus.None) {
+			status = world.Mission.PendingAlert;
+		}
+
+		world.Mission.NoteMatchEnd(quitGame, status);
+		Session.SendSnapshot(WorldSnapshot.Write(world));
+		Session.SendEvent(CoopEventKind.MissionEnd, (int)status);
+		Session.Poll();
+	}
+
+	/// <summary>Ends the session.</summary>
+	public static void Stop() {
+		Session?.Dispose();
+		Session = null;
+		_previousSnapshot = null;
+		_currentSnapshot = null;
+		_loggedFailedSnapshot = null;
+		_lastJoinerSelected = WeaponMounts.NoSelection;
+		_lastJoinerSingleFire = false;
+		_awaitingHostWeaponEcho = false;
+		_lastAppliedJoinerWeapon.Clear();
+	}
+
+	/// <summary>
+	/// Host: run the chain pass a local cockpit would run, so a held trigger on a human mate
+	/// steps to the next ready weapon. This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="mate">The human-piloted squad machine.</param>
+	private static void AdvanceMateChain(MechObject mate) {
+		int targetRange = mate.Target is { } target
+			? mate.Position.ApproxDistanceTo(target.Position)
+			: 0;
+		mate.Weapons.PerFrameUpdate(targetRange, mate.MissileState.Flown);
+	}
+
+	private static byte[] ReadOrEmpty(string path) => File.Exists(path) ? File.ReadAllBytes(path) : [];
+
+	private static CoopCockpit CaptureCockpit(MechObject pilot) {
+		var slots = pilot.Weapons.Slots;
+		return new CoopCockpit(pilot.Weapons.Selected, pilot.Weapons.Group, pilot.Weapons.AutoTrack,
+			pilot.Weapons.SingleFire, pilot.Shields.Balance,
+			slots.Select(mount => mount?.ChargeTarget ?? 0).ToArray(),
+			slots.Select(mount => mount?.Linked ?? false).ToArray(),
+			slots.Select(mount => mount?.PodButton ?? false).ToArray(),
+			pilot.Weapons.CaptureNetworkChain());
+	}
+
+	private static bool HostEchoedWeaponCommand(MechObject pilot, CoopCockpit cockpit, int snapshotSelected) {
+		if (snapshotSelected == cockpit.Selected) {
+			return true;
+		}
+
+		return pilot.Weapons.Slots.ElementAtOrDefault(cockpit.Selected) is { RefireTimer: not 0 };
+	}
+
+	private static bool JoinerWeaponCommandChanged(byte slot, CoopCockpit cockpit) {
+		if (_lastAppliedJoinerWeapon.TryGetValue(slot, out var last)
+			&& last.Selected == cockpit.Selected && last.SingleFire == cockpit.SingleFire) {
+			return false;
+		}
+
+		_lastAppliedJoinerWeapon[slot] = (cockpit.Selected, cockpit.SingleFire);
+		return true;
+	}
+
+	private static void ApplyCockpit(MechObject mate, CoopCockpit cockpit, bool applySelection = true) {
+		int selected = applySelection ? cockpit.Selected : mate.Weapons.Selected;
+		bool singleFire = applySelection ? cockpit.SingleFire : mate.Weapons.SingleFire;
+		mate.Weapons.ApplyNetworkPilotCommands(selected, cockpit.Group, cockpit.AutoTrack,
+			singleFire, cockpit.ChargeTargets, cockpit.Linked, cockpit.PodButtons, cockpit.Chain);
+		mate.Shields.ApplyNetworkBalance(cockpit.ShieldBalance);
+	}
+
+	private static void ApplySquadOrder(SimWorld world, MissionScene scene, byte slot, CoopSquadOrder order) {
+		if (SquadMachine(scene, slot) is not { } issuer) {
+			return;
+		}
+
+		SimObject? subject = order.SubjectIndex >= 0
+			? world.Objects.FirstOrDefault(obj => obj.ListIndex == order.SubjectIndex)
+			: null;
+		var message = new SquadOrderMessage((SquadCommand)order.Verb,
+			Point: new Vec3i(order.PointX, order.PointY, order.PointZ), Subject: subject);
+		if (order.RecipientSlot < 0) {
+			SquadOrders.Broadcast(world, issuer.Group, message, issuer);
+			return;
+		}
+
+		var squad = new SimObject?[3];
+		for (byte mateSlot = 1; mateSlot <= 3; mateSlot++) {
+			squad[mateSlot - 1] = SquadMachine(scene, mateSlot);
+		}
+
+		SquadOrders.SendToSlot(world, squad, order.RecipientSlot, message, issuer);
+	}
+}

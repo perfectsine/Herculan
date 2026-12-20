@@ -79,6 +79,14 @@ public sealed partial class MechObject {
 	/// </summary>
 	public bool LockAcquired { get; private set; }
 
+	/// <summary>Writes lock and flown-missile state from a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkLock(bool acquired, bool flown, bool struck, Rocket? missile) {
+		LockAcquired = acquired;
+		MissileState.Flown = flown;
+		MissileState.Struck = struck;
+		MissileState.Missile = missile;
+	}
+
 	/// <summary>
 	/// The blink period the lock tone repeats on: bit 6 of the coarse-tick clock, so the tone sounds
 	/// once every time that bit goes high — one beep per 128 coarse ticks, a little over two seconds.

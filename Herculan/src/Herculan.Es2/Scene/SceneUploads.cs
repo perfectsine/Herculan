@@ -55,7 +55,9 @@ public sealed class SceneUploads : IDisposable {
 			}
 
 			if (model.Atlas != null) {
-				Textures[model.Key] = model.Atlas.Upload(gl, indexed: true);
+				Textures[model.Key] = model.EnhancedMesh
+					? model.Atlas.Upload(gl, linear: true)
+					: model.Atlas.Upload(gl, indexed: true);
 				if (model.Sprites.Length > 0) {
 					SpriteTextures[model.Key] = model.Atlas.Upload(gl);
 				}

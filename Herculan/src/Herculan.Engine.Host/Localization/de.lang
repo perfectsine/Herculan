@@ -238,6 +238,7 @@ menu.controller                Controller
 menu.keys                      Tasten
 menu.editor                    Editor
 menu.custom_missions           Eigene Missionen
+menu.multiplayer               Mehrspieler
 menu.game                      Spiel
 menu.switch_game               Zu {0} wechseln
 menu.ask_at_startup            Beim Start fragen
@@ -271,6 +272,18 @@ custom_missions.included_file  Missionspaket, das HERCULAN beiliegt: {0}
 custom_missions.included       (beiliegend)
 custom_missions.cannot_delete_included Diese Mission liegt HERCULAN bei und kann nicht gelöscht werden.
 custom_missions.empty          In {0} gibt es keine eigenen Missionen. Die Liste zeigt jede Mission, die der Missionseditor dort speichert, und jedes .hcm-Missionspaket dort. Importieren... fügt ein Paket hinzu.
+multiplayer.title              Mehrspieler
+multiplayer.blurb              Eine LAN-Sitzung hosten oder einer per IP beitreten. Beitretende fliegen die Staffelkameraden des Hosts. Alle brauchen dieselbe Earthsiege-2-Installation.
+multiplayer.port               Port
+multiplayer.host               Hosten
+multiplayer.address            Adresse
+multiplayer.join               Beitreten
+multiplayer.hosting            Hostet auf {0}:{1}
+multiplayer.connected          Verbunden. Warten auf den Start durch den Host.
+multiplayer.connecting         Verbinden...
+multiplayer.empty_slot         leer
+multiplayer.slot               Platz {0}: {1}
+multiplayer.leave              Verlassen
 menu.about                     Über
 pause.title                    Pause
 pause.resume                   Fortsetzen

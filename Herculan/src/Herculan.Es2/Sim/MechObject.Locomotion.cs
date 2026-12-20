@@ -530,7 +530,7 @@ public sealed partial class MechObject {
 		}
 
 		var startPosition = Position;
-		if (IsPlayer) {
+		if (LocallyPiloted) {
 			_slideOrigin = startPosition;
 		}
 
@@ -540,7 +540,7 @@ public sealed partial class MechObject {
 		var moved = Position;
 		int x = moved.X;
 		int y = moved.Y;
-		if (IsPlayer && _sliding) {
+		if (LocallyPiloted && _sliding) {
 			x += _slideX;
 			y += _slideY;
 		}
@@ -553,7 +553,7 @@ public sealed partial class MechObject {
 
 		Restore(saved);
 
-		if (!IsPlayer) {
+		if (!LocallyPiloted) {
 			_backoffTimer = CollisionBackoffTime;
 			_backoffSide = (world.Random.NextMasked(1) == 0) ? CollisionBackoffSide : (short)-CollisionBackoffSide;
 			_backoffReverse = Speed > 0;

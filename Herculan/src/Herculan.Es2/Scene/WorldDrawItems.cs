@@ -90,8 +90,9 @@ public sealed class WorldDrawItems {
 		GroundLayer = new GroundShapeLayer(Terrain, scene.World.Terrain);
 		var built = new List<SceneItem> { Terrain };
 
-		// The player's own machine, kept aside so the cockpit view can leave it out — see below. A
+		// The machine this cockpit flies, kept aside so the cockpit view can leave it out — see below. A
 		// segmented machine contributes one item per node, so this is a set rather than one item.
+		// In co-op that is the local pilot, which for a joiner is a squadmate rather than PlayerObject.
 		var playerItems = new HashSet<SceneItem>();
 
 		foreach (var sceneObject in scene.Objects) {
@@ -153,7 +154,7 @@ public sealed class WorldDrawItems {
 	/// <summary>Every kept item.</summary>
 	public SceneItem[] All { get; }
 
-	/// <summary>Every kept item but the player's own machine's.</summary>
+	/// <summary>Every kept item but the local pilot's own machine's.</summary>
 	public SceneItem[] Piloted { get; }
 
 	/// <summary>
@@ -299,7 +300,7 @@ public sealed class WorldDrawItems {
 
 	private void Build(SceneObject sceneObject, SceneModel model, List<SceneItem> built, HashSet<SceneItem> playerItems) {
 		uint? texture = _uploads.TextureOf(model.Key);
-		bool isPlayer = ReferenceEquals(sceneObject, _scene.PlayerObject);
+		bool isPlayer = ReferenceEquals(sceneObject.Object, _scene.LocalPilot ?? _scene.PlayerMech);
 
 		// A machine is uploaded once per LOD root and drawn as whichever one its projected size on
 		// screen selects, so the build below runs once per root and leaves all but root 0 deselected.
@@ -330,7 +331,8 @@ public sealed class WorldDrawItems {
 					var part = new SceneItem(segments[i],
 						MissionScene.PosedTransformOf(subject, segment.TransformId), rootTexture) {
 						LightSubject = subject,
-						DetailSelected = root == 0
+						DetailSelected = root == 0,
+						EnhancedMesh = rootModel.EnhancedMesh
 					};
 
 					if (segment.Ground) {

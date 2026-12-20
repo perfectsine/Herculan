@@ -44,6 +44,12 @@ public sealed class Es2Options {
 
 	public bool DeveloperMode { get; set; }
 
+	/// <summary><c>--host</c>'s UDP port, or null when not hosting from the command line.</summary>
+	public int? HostPort { get; set; }
+
+	/// <summary><c>--join</c>'s <c>ip</c> or <c>ip:port</c>, or null when not joining from the command line.</summary>
+	public string? JoinAddress { get; set; }
+
 	/// <summary><c>--movie</c>: one cutscene, by path or AVI folder name, in place of the front end (<see cref="MovieHost"/>).</summary>
 	public string? MoviePath { get; set; }
 

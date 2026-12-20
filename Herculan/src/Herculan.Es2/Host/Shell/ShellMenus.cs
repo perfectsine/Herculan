@@ -33,7 +33,7 @@ sealed class ShellMenus : IFrontEndMenus {
 	/// </param>
 	/// <param name="customMissions">The menu bar's Custom Missions window, or null for a bar without it.</param>
 	public ShellMenus(HostSession session, string dataDirectory, Action restartRequested, Action editorRequested,
-			CustomMissionsWindow? customMissions = null) {
+			CustomMissionsWindow? customMissions = null, MultiplayerWindow? multiplayer = null) {
 		_localization = session.Localization;
 		_controller = new ControllerWindow(session.Localization, () => dataDirectory, Es2ControllerRows.Create());
 		_controller.Saved += file => ControllerSaved?.Invoke(file);
@@ -43,7 +43,7 @@ sealed class ShellMenus : IFrontEndMenus {
 			other => RequestClose(() => GameSwitch.Request(other)));
 		_menuBar = new HostMenuBar(session.Localization, KeyList.Of(session.Keys), _tweaks, _settings, _controller,
 			openEditor: () => RequestClose(editorRequested), customMissions: customMissions, manualOpening: () => OnlineManual.Opening,
-			game: game);
+			game: game, multiplayer: multiplayer);
 	}
 
 	public event Action? CloseRequested;

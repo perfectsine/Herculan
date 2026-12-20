@@ -26,6 +26,13 @@ public sealed class MissionActionState {
 	/// </summary>
 	public bool Activated { get; private set; }
 
+	/// <summary>Latches activation from a co-op snapshot without replaying counters or posts. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkActivated(bool activated) {
+		if (activated) {
+			Activated = true;
+		}
+	}
+
 	/// <summary>
 	/// <c>action+0x36</c> resolved — the object trigger types 7-9 test the position of. Null when the
 	/// action names none, or names one the mission never placed.

@@ -150,6 +150,34 @@ public sealed class Rocket {
 	public Vec3i Position => new(_frame.X, _frame.Y, _frame.Z);
 
 	/// <summary>
+	/// A presentation copy of a host missile, for a joiner that draws from snapshots and does not tick.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	internal static Rocket ForNetwork(ProjectileData.Projectile data, RocketType record, Vec3i position,
+			(short X, short Y, short Z) aim, SimObject? owner, int animationFrame = 0) {
+		var rocket = new Rocket(data, record, position, aim, owner);
+		rocket.AnimationFrame = animationFrame;
+		return rocket;
+	}
+
+	private Rocket(ProjectileData.Projectile projectile, RocketType record, Vec3i position,
+			(short X, short Y, short Z) aim, SimObject? owner) {
+		Data = projectile;
+		_record = record;
+		_subtype = projectile.SubtypeId;
+		Owner = owner;
+		_eulerX = aim.X;
+		_eulerY = aim.Y;
+		_eulerZ = aim.Z;
+		_frameStale = true;
+		_frame.X = position.X;
+		_frame.Y = position.Y;
+		_frame.Z = position.Z;
+		_speed = LaunchSpeed;
+		_animationTimer = record.FrameInterval;
+	}
+
+	/// <summary>
 	/// <c>+0x54</c>, and it is a plain tick count — <c>Rocket_TickUpdate</c>'s <c>+ 1</c> against the
 	/// record's <see cref="RocketType.Lifetime"/> with no scaling in between. Retail's 80
 	/// is 3.2 s at the simulation's rate.
@@ -211,11 +239,12 @@ public sealed class Rocket {
 
 		if (finished) {
 			if (SubtypeId == PlayerFlownSubtype && Owner is { LocallyPiloted: true }) {
-				world.PlayerMissile.EndFlownMissile();
+				world.MissileStateOf(Owner).EndFlownMissile();
 			}
 
-			if (ReferenceEquals(this, world.PlayerMissile.Missile) && _age < _record.Lifetime) {
-				world.PlayerMissile.Struck = true;
+			if (Owner is { LocallyPiloted: true }
+					&& ReferenceEquals(this, world.MissileStateOf(Owner).Missile) && _age < _record.Lifetime) {
+				world.MissileStateOf(Owner).Struck = true;
 			}
 		}
 
@@ -330,7 +359,7 @@ public sealed class Rocket {
 	private void GuidanceTick(SimWorld world) {
 		if (SubtypeId == PlayerFlownSubtype && Owner is { LocallyPiloted: true }) {
 			PlayerSteerTick(world);
-			world.PlayerMissile.Flown = true;
+			world.MissileStateOf(Owner).Flown = true;
 			return;
 		}
 
@@ -346,7 +375,7 @@ public sealed class Rocket {
 
 	/// <summary><c>Rocket_PlayerSteer</c> (<c>0040a488</c>).</summary>
 	private void PlayerSteerTick(SimWorld world) {
-		var input = world.PlayerMissile.Steer;
+		var input = world.MissileStateOf(Owner).Steer;
 
 		if (!input.Trigger) {
 			Target = null;
@@ -363,7 +392,7 @@ public sealed class Rocket {
 
 		// It clears the trigger byte and both axes it read. The axes are rebuilt before anything else
 		// would act on them; the trigger is not, so the machine's own fire path sees it released.
-		world.PlayerMissile.TriggerCleared = true;
+		world.MissileStateOf(Owner).TriggerCleared = true;
 	}
 
 	/// <summary>

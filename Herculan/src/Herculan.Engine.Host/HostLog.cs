@@ -28,8 +28,8 @@ static class HostLog {
 	// Where older builds wrote the logs, with the settings. Whatever is left there is moved into LogFolder.
 	private static readonly string LegacyLogFolder = UserConfig.Folder;
 
-	/// <summary>This run's log.</summary>
-	public static readonly string LogPath = Path.Combine(LogFolder, "herculan.log");
+	/// <summary>This run's log. The process id keeps two co-op instances from sharing one file.</summary>
+	public static readonly string LogPath = Path.Combine(LogFolder, $"run-{Environment.ProcessId}.log");
 
 	/// <summary>How many earlier runs' logs are kept, so a few relaunches after a crash do not lose it.</summary>
 	public const int KeptRuns = 9;

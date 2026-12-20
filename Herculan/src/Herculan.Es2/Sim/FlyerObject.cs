@@ -147,6 +147,9 @@ public sealed partial class FlyerObject : SimObject {
 
 	private bool _destroyed;
 
+	/// <summary>Writes destroyed from a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkDestroyed(bool destroyed) => _destroyed = destroyed;
+
 	/// <summary>
 	/// Who landed the shot that finished it — the shooter <see cref="ApplyComponentDamage"/> credits
 	/// with the kill.

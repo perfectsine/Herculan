@@ -144,6 +144,26 @@ public sealed class TextureAtlas {
 		frameIndex >= 0 && frameIndex < _framePlacements.Length ? _framePlacements[frameIndex] : null;
 
 	/// <summary>
+	/// An atlas that is one RGB image, for a remeshed HERC whose UVs already address that image.
+	/// <see cref="IndexPixels"/> is a copy of <paramref name="pixels"/>; a remesh is drawn through
+	/// <see cref="Pixels"/>, not the palette path.
+	/// </summary>
+	/// <param name="pixels">Tightly packed RGBA8, top row first.</param>
+	/// <param name="width">The image width.</param>
+	/// <param name="height">The image height.</param>
+	public static TextureAtlas FromRgba(byte[] pixels, int width, int height) {
+		if (width <= 0 || height <= 0 || pixels.Length < width * height * 4) {
+			throw new ArgumentException("The image is empty or shorter than its size.", nameof(pixels));
+		}
+
+		var copy = new byte[width * height * 4];
+		Array.Copy(pixels, copy, copy.Length);
+		var index = (byte[])copy.Clone();
+		return new TextureAtlas(copy, index, width, height,
+			[new AtlasRect(0f, 0f, 1f, 1f)], [(width, height)], [(0, 0, width, height)]);
+	}
+
+	/// <summary>
 	/// Packs RGB frames onto <paramref name="layout"/>'s placements, scaled by
 	/// <paramref name="scale"/>. Frame <c>i</c> of <paramref name="frames"/> must be
 	/// <c>layout.FrameSize(i) * scale</c>. The resulting UVs match <paramref name="layout"/>, so a

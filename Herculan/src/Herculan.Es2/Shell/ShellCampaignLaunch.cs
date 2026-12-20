@@ -10,6 +10,7 @@ using HercWorks.Core.Io.Transform.Common;
 using HercWorks.Core.Io.Transform.Shell;
 using Herculan.Engine.Content;
 using Herculan.Es2.Content;
+using Herculan.Es2.Net;
 using Herculan.Es2.World;
 
 namespace Herculan.Es2.Shell;
@@ -282,6 +283,9 @@ public static class ShellCampaignLaunch {
 		game.BriefingMovie = briefing.BriefingMovie;
 
 		hangar.SetPositionsInPlay(loaded.SquadPositions);
+		if (CoopRuntime.IsHost) {
+			ShellTrainingLaunch.FieldCoopSquad(hangar, CoopRuntime.NeededSquadSize);
+		}
 
 		var flagBytes = new byte[flags.Length * 2];
 		Buffer.BlockCopy(flags, 0, flagBytes, 0, flagBytes.Length);

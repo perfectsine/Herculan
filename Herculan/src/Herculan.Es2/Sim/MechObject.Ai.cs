@@ -104,7 +104,7 @@ public partial class MechObject {
 	/// docs/retail/simulation/ai-dispatch.md, "Choosing a state".</para>
 	/// </summary>
 	private void SelectBehaviour(SimWorld world) {
-		if (IsPlayer) {
+		if (LocallyPiloted) {
 			SetBehaviourState(Type.IsFlyer ? BehaviourState.PlayerFly : BehaviourState.Player);
 			Target = null;
 			return;
@@ -418,7 +418,7 @@ public partial class MechObject {
 			}
 		}
 
-		if (IsPlayer || RetargetCooldown != 0) {
+		if (LocallyPiloted || RetargetCooldown != 0) {
 			return;
 		}
 

@@ -38,6 +38,12 @@ public sealed partial class WeaponMount {
 	/// </summary>
 	public int FlashCell { get; private set; }
 
+	/// <summary>Writes the muzzle-flash cell from a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkFlash(int flashCell) {
+		FlashCell = flashCell;
+		_flashPlaying = flashCell != 0;
+	}
+
 	/// <summary>
 	/// <c>+0x31</c>, the refire countdown. Zero means the mount is out of its delay. A shot arms it
 	/// with <see cref="RefireDelay"/> and the mount's own turn at the pool counts it down by the

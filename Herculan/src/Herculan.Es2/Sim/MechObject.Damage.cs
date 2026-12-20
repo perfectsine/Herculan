@@ -1,3 +1,4 @@
+using Herculan.Engine.Anim;
 using Herculan.Engine.Numerics;
 using Herculan.Engine;
 using Herculan.Es2.Content;
@@ -123,6 +124,76 @@ public sealed partial class MechObject {
 	private bool _destroyed;
 
 	/// <summary>
+	/// Writes destroyed, immobilised, speed, throttle, torso, energy, shields and weapon selection
+	/// from a co-op snapshot. Marks the throttle dirty so the cockpit gauge follows the machine
+	/// rather than writing its own idle value back. This is HERCULAN's own path.
+	/// </summary>
+	internal void ApplyNetworkState(bool destroyed, Herculan.Es2.Net.WorldSnapshot.MechState state,
+			short[]? components = null, short[]? dependents = null,
+			WorldMountState[]? mounts = null) {
+		_destroyed = destroyed;
+		Immobilised = state.Immobilised;
+		Speed = state.Speed;
+		Throttle = state.Throttle;
+		ThrottleDirty = true;
+		TorsoTwistAngle = state.TorsoTwist;
+		TorsoPitchAngle = state.TorsoPitch;
+		EnergyPool = state.Energy;
+		Shields.ApplyNetworkCharge(state.ShieldFront, state.ShieldRear);
+		Weapons.ApplyNetworkSelected(state.Selected);
+		HumanPiloted = state.HumanPiloted;
+		if (components != null && dependents != null) {
+			_damage?.ApplyNetworkDamage(components, dependents);
+		}
+
+		if (mounts != null) {
+			Weapons.ApplyNetworkMounts(mounts);
+		}
+	}
+
+	/// <summary>The torso angles and rates a joiner is presenting locally. This is HERCULAN's own path.</summary>
+	internal readonly record struct LocalTorso(short Twist, short Pitch, short TwistRate, short PitchRate);
+
+	/// <summary>Reads the torso the cockpit is currently showing. This is HERCULAN's own path.</summary>
+	internal LocalTorso CaptureLocalTorso() =>
+		new(TorsoTwistAngle, TorsoPitchAngle, TorsoTwistRate, TorsoPitchRate);
+
+	/// <summary>Puts a locally presented torso back after a snapshot apply. This is HERCULAN's own path.</summary>
+	internal void RestoreLocalTorso(LocalTorso torso) {
+		TorsoTwistAngle = torso.Twist;
+		TorsoPitchAngle = torso.Pitch;
+		TorsoTwistRate = torso.TwistRate;
+		TorsoPitchRate = torso.PitchRate;
+	}
+
+	/// <summary>
+	/// One cockpit tick of the turret from the current controls, without moving or firing. A joiner
+	/// does not tick the sim, so the snapshot alone would leave the guns a packet behind the stick.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="world">The world whose tweaks the torso seek reads.</param>
+	internal void PresentLocalTorso(SimWorld world) {
+		TorsoTick(world);
+		ApplyNetworkAnimation(Thread?.Capture());
+	}
+
+	/// <summary>
+	/// Restores the locomotion thread and seeks the torso threads from the angles already applied.
+	/// Joiners do not tick, so without this the machine slides in its spawn pose. This is HERCULAN's
+	/// own path.
+	/// </summary>
+	internal void ApplyNetworkAnimation(AnimationThread.State? locomotion) {
+		if (locomotion is { } state) {
+			Thread?.Restore(state);
+		}
+
+		TorsoTwistThread?.SeekToPosition(Type.TorsoTwistSequence, SequencePosition(TorsoTwistAngle),
+			SeekRounding.Truncate);
+		TorsoPitchThread?.SeekToPosition(Type.TorsoPitchSequence, SequencePosition(TorsoPitchAngle),
+			SeekRounding.Truncate);
+	}
+
+	/// <summary>
 	/// <c>mech+0xa4</c> — whether the machine can no longer move under its own power. Latched, never
 	/// cleared, and in the original it also clears the machine's target and fires its mission action.
 	///
@@ -132,7 +203,7 @@ public sealed partial class MechObject {
 	/// two, because the flight path also refuses to integrate position while it is set. The aircraft
 	/// is down where it fell. See <see cref="FlyerMovementTick"/>.</para>
 	/// </summary>
-	public bool Immobilised { get; private set; }
+	public bool Immobilised { get; internal set; }
 
 	/// <summary>
 	/// <c>mech+0xa9</c> — the harder of the two graded leg states: a side reads

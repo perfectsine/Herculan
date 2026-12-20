@@ -91,6 +91,10 @@ public partial class MechObject {
 	/// <param name="reply">What the recipients before this one answered.</param>
 	/// <returns>Whether this machine took the order.</returns>
 	internal bool ReceiveSquadOrder(SimWorld world, SquadOrderMessage message, SquadOrderReply reply) {
+		if (LocallyPiloted) {
+			return false;
+		}
+
 		int said = NoReply;
 		bool accepted = false;
 
@@ -396,7 +400,7 @@ public partial class MechObject {
 		}
 
 		if (Group is not { LedByPlayer: true } || ReferenceEquals(Group.Leader, this)
-				|| SquadOrderVerb != SquadOrderNone || OutOfAction || IsPlayer) {
+				|| SquadOrderVerb != SquadOrderNone || OutOfAction || LocallyPiloted) {
 			return false;
 		}
 

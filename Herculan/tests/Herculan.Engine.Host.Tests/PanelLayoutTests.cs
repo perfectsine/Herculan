@@ -68,6 +68,7 @@ public class PanelLayoutTests {
 		["Tweaks"] = new(Screen, localization => MenuBar(localization, (bar, _) => bar.Tweaks!.IsOpen = true)),
 		["Accessibility"] = new(Screen, localization => MenuBar(localization, (bar, _) => bar.Accessibility.IsOpen = true)),
 		["About"] = new(Screen, localization => MenuBar(localization, (bar, _) => bar.About.IsOpen = true)),
+		["Multiplayer"] = new(Screen, MultiplayerPanel),
 		["Welcome"] = new(Screen, localization => MenuBar(localization, (bar, _) => bar.Welcome.Raise())),
 		["Update"] = new(Screen, localization => MenuBar(localization, (bar, _) =>
 			bar.Update.Offer(new ReleaseCheckResult(ReleaseCheckStatus.NewerAvailable, new ReleaseVersion(new Version(10, 20, 30)), "https://example.com/")))),
@@ -127,5 +128,11 @@ public class PanelLayoutTests {
 		bar.Show();
 		open(bar, settings);
 		return new Scene(() => bar.Draw(0, fullScreen: false), settings, session);
+	}
+
+	private static Scene MultiplayerPanel(LocalizationTable localization) {
+		var window = new Herculan.Es2.Host.Shell.MultiplayerWindow(localization, InstallRoot);
+		window.Open();
+		return new Scene(() => window.Draw(0, ImGuiCond.Appearing));
 	}
 }

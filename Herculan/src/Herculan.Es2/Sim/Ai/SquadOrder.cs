@@ -116,17 +116,23 @@ public static class SquadOrders {
 	/// <para>Whether or not the order is delivered, the slot's machine then has any
 	/// <see cref="StandingByMessage"/> about it withdrawn from the pilot-and-squad port.</para>
 	/// </summary>
+	/// <param name="world">The world the order is delivered into.</param>
+	/// <param name="squad">The squad the slot indexes.</param>
+	/// <param name="slot">The squad slot to address.</param>
+	/// <param name="message">The order.</param>
+	/// <param name="issuer">Who sent it, or null to stamp the host's player machine.</param>
 	/// <returns>Whether the order reached a recipient at all.</returns>
-	public static bool SendToSlot(SimWorld world, IReadOnlyList<SimObject> squad, int slot,
-			SquadOrderMessage message) {
+	public static bool SendToSlot(SimWorld world, IReadOnlyList<SimObject?> squad, int slot,
+			SquadOrderMessage message, SimObject? issuer = null) {
 		ArgumentNullException.ThrowIfNull(world);
 		ArgumentNullException.ThrowIfNull(squad);
 
 		var occupant = slot >= 0 && slot < squad.Count ? squad[slot] : null;
 		bool delivered = false;
 
-		if (occupant is MechObject mate && !ReferenceEquals(mate, world.PlayerMech) && !mate.Destroyed) {
-			mate.ReceiveSquadOrder(world, message with { Issuer = world.PlayerMech }, SquadOrderReply.Unsent);
+		if (occupant is MechObject mate && !ReferenceEquals(mate, world.PlayerMech) && !mate.Destroyed
+				&& !mate.LocallyPiloted) {
+			mate.ReceiveSquadOrder(world, message with { Issuer = issuer ?? world.PlayerMech }, SquadOrderReply.Unsent);
 			delivered = true;
 		}
 
@@ -157,15 +163,20 @@ public static class SquadOrders {
 	public static bool BroadcastsToWholeSquad(SquadCommand verb, bool joinFight) =>
 		joinFight || verb is not (SquadCommand.AttackMyTarget or SquadCommand.HelpMeOut);
 
+	/// <param name="world">The world the order is delivered into.</param>
+	/// <param name="group">The group that hears it.</param>
+	/// <param name="message">The order.</param>
+	/// <param name="issuer">Who sent it, or null to stamp the host's player machine.</param>
 	/// <returns>Whether anyone took it.</returns>
-	public static bool Broadcast(SimWorld world, MissionGroup? group, SquadOrderMessage message) {
+	public static bool Broadcast(SimWorld world, MissionGroup? group, SquadOrderMessage message,
+			SimObject? issuer = null) {
 		ArgumentNullException.ThrowIfNull(world);
 
 		if (group == null) {
 			return false;
 		}
 
-		message = message with { Issuer = world.PlayerMech };
+		message = message with { Issuer = issuer ?? world.PlayerMech };
 		var told = new bool[group.Members.Count];
 		var reply = SquadOrderReply.Unsent;
 
@@ -177,7 +188,7 @@ public static class SquadOrders {
 
 			for (int i = 0; i < group.Members.Count; i++) {
 				if (told[i] || group.Members[i] is not MechObject member || member.Destroyed
-						|| ReferenceEquals(member, message.Issuer)) {
+						|| member.LocallyPiloted || ReferenceEquals(member, message.Issuer)) {
 					continue;
 				}
 
@@ -187,8 +198,8 @@ public static class SquadOrders {
 					continue;
 				}
 
-				int range = message.Issuer is { } issuer
-					? member.Position.ApproxDistanceTo(issuer.Position)
+				int range = message.Issuer is { } orderIssuer
+					? member.Position.ApproxDistanceTo(orderIssuer.Position)
 					: 0;
 
 				if (range < bestRange || score > bestScore) {

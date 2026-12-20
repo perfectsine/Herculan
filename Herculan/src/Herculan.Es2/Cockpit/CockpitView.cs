@@ -45,10 +45,12 @@ public sealed class CockpitView {
 	private readonly KeyLatch _viewNextKey = new();
 
 	/// <param name="keyMap">Where the view chain's keys are read from.</param>
-	public CockpitView(MissionScene scene, CockpitArt? art, StagedStart staging, KeyMap keyMap) {
+	/// <param name="assignedPilot">The machine this cockpit flies, or null to take <see cref="MissionScene.PlayerMech"/>.</param>
+	public CockpitView(MissionScene scene, CockpitArt? art, StagedStart staging, KeyMap keyMap,
+			MechObject? assignedPilot = null) {
 		_scene = scene;
 		_keyMap = keyMap;
-		PilotMech = scene.PlayerMech;
+		PilotMech = assignedPilot ?? scene.LocalPilot ?? scene.PlayerMech;
 		Piloting = PilotMech != null;
 		ViewGeometry = art?.ViewGeometry;
 
@@ -149,7 +151,10 @@ public sealed class CockpitView {
 
 	// The controls go to a camera or to an electro-optical round: InputDrivesCamera or DAT_004d25aa, the
 	// pair Input_ReadPlayerInput tests together.
-	public bool ControlsOnCamera => ControlsDriveCamera || _scene.World.PlayerMissile.Flown;
+	public bool ControlsOnCamera => ControlsDriveCamera || Missile.Flown;
+
+	/// <summary>The flown-missile state of the machine this cockpit flies.</summary>
+	public PlayerMissileState Missile => PilotMech?.MissileState ?? _scene.World.PlayerMissile;
 
 	// The two view changes share CockpitView_QueueViewCommand's gate on the current view: the pan down
 	// starts only from the forward view, and so does a glance. Every request for either goes through
@@ -277,7 +282,10 @@ public sealed class CockpitView {
 			&& !developerKeys.StepPending;
 		if (Chain?.Advance(_cameraAxes.Steer, _cameraAxes.Throttle, _cameraTrigger,
 				ControlsDriveCamera, _scene.World.Terrain, deathCamera) == true) {
-			_scene.World.Mission.PendingAlert = MissionStatus.PlayerDestroyed;
+			// A joiner whose own machine is destroyed spectates; only the host's death ends the match.
+			if (PilotMech is { IsPlayer: true } || _scene.World.PlayerMech is { Destroyed: true }) {
+				_scene.World.Mission.PendingAlert = MissionStatus.PlayerDestroyed;
+			}
 		}
 	}
 

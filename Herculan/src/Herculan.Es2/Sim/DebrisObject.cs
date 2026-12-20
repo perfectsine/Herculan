@@ -74,6 +74,11 @@ public sealed class DebrisObject {
 		_timer = lifetime;
 	}
 
+	/// <summary>Rebuilds a debris piece for a joiner drawing from snapshots. This is HERCULAN's own path.</summary>
+	internal static DebrisObject ForNetwork(string shapeLibrary, int shapeIndex, int shapeRadius,
+			Vec3i position, (short X, short Y, short Z) euler, bool hercDetailBias) =>
+		new(shapeLibrary, shapeIndex, shapeRadius, -1, -1, null, position, euler, default, 0, 0, hercDetailBias);
+
 	/// <summary>Which shape file this piece is a root of.</summary>
 	public string ShapeLibrary { get; }
 

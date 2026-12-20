@@ -236,9 +236,19 @@ public static class MissionPlacementRules {
 	/// <param name="squadGroup">The squad's group.</param>
 	/// <param name="mechFormations">The mech formation table.</param>
 	/// <param name="entryIndex">The machine's entry in <c>player.mec</c>.</param>
+	/// <param name="spreadUnformed">
+	/// When the squad's formation has no offset for this slot, spread with formation 0. Co-op uses
+	/// this so extra joiners do not stand on the host. This is HERCULAN's own path.
+	/// </param>
 	public static MissionMemberPlace PlaceSquadMember(MissionGroupSetup squadGroup, MechFormationTable mechFormations,
-			int entryIndex) =>
-		PlaceHerc(squadGroup, mechFormations, entryIndex, ownPoint: null, ownHeading: null);
+			int entryIndex, bool spreadUnformed = false) {
+		var place = PlaceHerc(squadGroup, mechFormations, entryIndex, ownPoint: null, ownHeading: null);
+		if (!spreadUnformed || entryIndex <= 0 || place.FormationOffset != null) {
+			return place;
+		}
+
+		return PlaceHerc(squadGroup with { FormationId = 0 }, mechFormations, entryIndex, ownPoint: null, ownHeading: null);
+	}
 
 	/// <summary>
 	/// A flyer's place: its own point, else <c>Flyer_AttachToGroup</c> (<c>00421ee8</c>)'s unset-position branch, which

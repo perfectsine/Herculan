@@ -63,10 +63,15 @@ namespace Herculan.Es2.Scene;
 /// <see cref="MeshCell.Ground"/> — for a caller that draws the model whole and the ground plane with
 /// the ground. Null for every other model, and empty for a structure that has none.
 /// </param>
+/// <param name="EnhancedMesh">
+/// Whether this model is a remeshed HERC drawn with RGB materials rather than the retail palette
+/// path. See <see cref="EnhancedHercs"/>.
+/// </param>
 public sealed record SceneModel(
 	string Key, MeshVertex[] Mesh, int TriangleVertexCount, TextureAtlas? Atlas,
 	int HeightWorldUnits, MeshSegment[] Segments, SpriteQuad[][] Sprites,
-	MeshCell[] Cells, int PointVertexCount = 0, int ShapeRadius = 0, MeshBuild? GroundMesh = null);
+	MeshCell[] Cells, int PointVertexCount = 0, int ShapeRadius = 0, MeshBuild? GroundMesh = null,
+	bool EnhancedMesh = false);
 
 /// <summary>
 /// Loads and caches the models a mission needs, keyed so identical unit types share one mesh and one
@@ -321,6 +326,10 @@ public sealed class SceneModelLibrary {
 	/// belongs there is drawn separately, from <see cref="MechWeapon"/>.</para>
 	/// </summary>
 	public SceneModel? Mech(string mechName, int rootIndex = 0) {
+		if (EnhancedHerc(mechName) is { } remesh) {
+			return remesh;
+		}
+
 		string? bankName = MechData(mechName) is { } data
 			? HercSimDat.TextureGroupDbaBaseName(data.TextureGroup)
 			: null;
@@ -348,6 +357,10 @@ public sealed class SceneModelLibrary {
 	/// it.</para>
 	/// </summary>
 	public IReadOnlyList<SceneModel> MechDetailRoots(string mechName) {
+		if (EnhancedHerc(mechName) is { } remesh) {
+			return [remesh];
+		}
+
 		int count = LoadMechShape(mechName)?.Roots?.Count ?? 0;
 		var roots = new List<SceneModel>(count);
 
@@ -373,6 +386,37 @@ public sealed class SceneModelLibrary {
 	/// </summary>
 	public int MechShapeRadius(string mechName) =>
 		LoadMechShape(mechName)?.Roots is { Count: > 0 } roots && roots[0] is TSBasePart root ? root.Radius : 0;
+
+	/// <summary>
+	/// The remesh for <paramref name="mechName"/> when the enhanced-HERCs tweak is on and the
+	/// install holds <c>ENHANCED\hercs\{name}\{name}.gltf</c>. Null falls back to the retail DTS.
+	/// The remesh is drawn at every distance; retail crude roots stay unused while it is loaded.
+	/// </summary>
+	private SceneModel? EnhancedHerc(string mechName) {
+		if (!Herculan.Engine.Settings.TweakSettings.Current.GetSettingValue(
+				Settings.Es2TweakSettingDefinitions.EnhancedHercs)) {
+			return null;
+		}
+
+		string key = $"enhanced\\hercs\\{mechName}";
+		if (_models.TryGetValue(key, out var cached)) {
+			return cached;
+		}
+
+		if (EnhancedHercs.Load(_content.InstallRoot, mechName) is not { } loaded) {
+			_models[key] = null;
+			return null;
+		}
+
+		int radius = MechShapeRadius(mechName);
+		var (min, max) = DtsMeshBuilder.Bounds(loaded.RestMesh);
+		var model = new SceneModel(key, loaded.RestMesh, loaded.TriangleVertexCount, loaded.Atlas,
+			(int)((max.Y - min.Y) * WorldScale.WorldUnitsPerMeter),
+			loaded.Segments, Array.Empty<SpriteQuad[]>(), Array.Empty<MeshCell>(),
+			ShapeRadius: radius, EnhancedMesh: true);
+		_models[key] = model;
+		return model;
+	}
 
 	/// <summary>
 	/// A machine's shape file, with every root after the first renumbered onto root 0's node
@@ -494,7 +538,10 @@ public sealed class SceneModelLibrary {
 			// polys and index 0 is a colour in them, not a hole.
 			if (Build(MechWeaponLibraryName, shapeIndex, MechWeaponBankName, cellFrame: cell,
 					leveled: true) is { } model) {
-				cells.Add(model);
+				cells.Add(Herculan.Engine.Settings.TweakSettings.Current.GetSettingValue(
+						Settings.Es2TweakSettingDefinitions.EnhancedHercs)
+					? EnhancedWeapon(model)
+					: model);
 			}
 		}
 
@@ -508,6 +555,22 @@ public sealed class SceneModelLibrary {
 	/// </summary>
 	public int MechWeaponCellCount(int shapeIndex) =>
 		Root(MechWeaponLibraryName, shapeIndex) is { } root ? DtsMeshBuilder.CellFrameCount(root) : 0;
+
+	/// <summary>
+	/// The remesh of a fitted gun, cached under its own key so the mission upload sees it.
+	/// <see cref="Render.EnhancedWeapons.Enhance"/> changes the key, and
+	/// <see cref="Models"/> is what <c>SceneUploads</c> walks.
+	/// </summary>
+	private SceneModel EnhancedWeapon(SceneModel model) {
+		string key = model.Key + "+enhanced";
+		if (_models.TryGetValue(key, out var cached) && cached != null) {
+			return cached;
+		}
+
+		var enhanced = Render.EnhancedWeapons.Enhance(model);
+		_models[key] = enhanced;
+		return enhanced;
+	}
 
 	/// <summary>The shape file <c>WeaponModels_LoadShapeChunks</c> (<c>0040f998</c>) opens, by the literal name <c>mechwpns</c>.</summary>
 	public const string MechWeaponLibraryName = "MECHWPNS.DTS";

@@ -351,7 +351,12 @@ public sealed class ModalPanels {
 			return false;
 		}
 
-		var status = quitObjectives.QueryForPlayer(quitWorld, quitPlayer);
+		// Joiners ask the host's mission: QueryForPlayer already keys off PlayerMech, and a joiner
+		// that draws from snapshots has the host's status written onto the objectives.
+		var status = quitWorld.Mission.Objectives.Status != MissionStatus.None
+			&& Herculan.Es2.Net.CoopRuntime.IsJoiner
+			? quitWorld.Mission.Objectives.Status
+			: quitObjectives.QueryForPlayer(quitWorld, quitPlayer);
 		return OpenStatusAlert(status, quitObjectives);
 	}
 
@@ -388,6 +393,13 @@ public sealed class ModalPanels {
 		}
 
 		if (!ends) {
+			return false;
+		}
+
+		// A joiner's [Q] abort and [Ctrl+Q] leave only that joiner. A decided mission — success, failure,
+		// host death — waits for the host's snapshot so every peer leaves together.
+		if (Herculan.Es2.Net.CoopRuntime.IsJoiner && _world is { Mission.MatchOver: false }
+				&& HostEndsTheMatch(StatusAlert.Status)) {
 			return false;
 		}
 
@@ -473,6 +485,14 @@ public sealed class ModalPanels {
 
 		bool Edge(Key key, int bit) => KeyBit(keyboard, key, bit, ref _statusAlertKeysDown);
 	}
+
+	private static bool HostEndsTheMatch(int status) => status is
+		(int)MissionStatus.PlayerDestroyed
+		or (int)MissionStatus.PlayerImmobilised
+		or (int)MissionStatus.Failed
+		or (int)MissionStatus.RulesOfEngagementViolated
+		or (int)MissionStatus.Complete
+		or (int)MissionStatus.ImmobilisedThenDestroyed;
 
 	// [F11] puts the objectives panel up, and [Return] or [Esc] takes it down — scancode 0x57 through
 	// CockpitWidgets_HandleCommand (00432bc8) on the way in and 0x1c/0x01 through the panel's own handler

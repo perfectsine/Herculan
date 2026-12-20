@@ -33,6 +33,8 @@ Without one of these, the host runs the front end and the missions it launches, 
 | `--record <tape>` | Records the mission's input to `<tape>.tap`, which `--play` replays. Cannot be combined with `--play` or `--demo`. Retail's `-r<name>`. See [`input-tapes.md`](input-tapes.md#recording). |
 | `--demo` | Plays a tape picked from `TAPES\demolist.str`, as VIEW DEMO does, and ends the mission when the tape runs out or a key is pressed. With `--play`, plays that tape in demo mode instead. Implies `--mission`. Retail's `-D`. |
 | `--own-world` | A named practice, demo or user-made mission plays on its own theater and time of day, where the training load writes theater 1 and the practice screen's time of day over them. A campaign mission is unchanged. The mission editor's Play passes it. This engine's own flag. See [`editor-design.md`](editor-design.md#saving-and-playing). |
+| `--host [port]` | Hosts a LAN co-op session on UDP, default port 7777. Joiners fly the host's squadmates. This engine's own flag, not a retail feature. |
+| `--join <ip[:port]>` | Joins a LAN co-op host by IP. Default port 7777. This engine's own flag. |
 
 ## Metaltech: Earthsiege
 

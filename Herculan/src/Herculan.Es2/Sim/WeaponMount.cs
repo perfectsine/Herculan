@@ -7,6 +7,10 @@ using Herculan.Es2.Settings;
 
 namespace Herculan.Es2.Sim;
 
+/// <summary>One mount's snapshot fields. This is HERCULAN's own path.</summary>
+internal readonly record struct WorldMountState(short ChargeTarget, int Charge, int FlashCell,
+	bool Disabled, int ModelShapeIndex, bool Linked, bool PodButton, short RefireTimer);
+
 /// <summary>
 /// One fitted hardpoint — DBSIM's weapon-mount object, built by
 /// <c>MechLoadout_ConstructWeaponMounts</c> (<c>0040fff8</c>) from the machine type's hardpoint
@@ -113,6 +117,18 @@ public sealed partial class WeaponMount {
 	/// the only thing that changes it after construction.</para>
 	/// </summary>
 	public int ModelShapeIndex { get; private set; }
+
+	/// <summary>Writes ammo, charge, flash, damage, refire and cockpit flags from a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkMount(WorldMountState state) {
+		ChargeTarget = state.ChargeTarget;
+		Charge = state.Charge;
+		ApplyNetworkFlash(state.FlashCell);
+		Disabled = state.Disabled;
+		ModelShapeIndex = state.ModelShapeIndex;
+		Linked = state.Linked;
+		PodButton = state.PodButton;
+		_refireTimer = state.RefireTimer;
+	}
 
 	/// <summary>
 	/// The Targeting Pod's component lock, on the one mount that is a Targeting Pod and null on every

@@ -56,6 +56,24 @@ public sealed class SimulationStepper {
 	public double TimeScale { get; set; } = 1;
 
 	/// <summary>
+	/// Whether a modal panel freezes the match. Single-player and the host freeze; a joiner's F11, [Q]
+	/// and F12 freeze only that joiner's cockpit. This is HERCULAN's own path.
+	/// </summary>
+	public bool FreezeOnModal { get; set; } = true;
+
+	/// <summary>Whether this process draws from snapshots and does not tick the sim.</summary>
+	public bool ClientPresentation { get; set; }
+
+	/// <summary>Called instead of a tick when <see cref="ClientPresentation"/> is set. The argument is the pose interpolation alpha in 0–1.</summary>
+	public Action<float>? PresentClient { get; set; }
+
+	/// <summary>Called before each host tick, to apply joiner input.</summary>
+	public Action? BeforeHostTick { get; set; }
+
+	/// <summary>Called after each host tick, to send snapshots.</summary>
+	public Action? AfterHostTick { get; set; }
+
+	/// <summary>
 	/// The top of a host frame, before any handler reads input: a replay's next frame goes in, when it is due,
 	/// so the handlers read its keystrokes and pointer exactly as they would a player's; and a recording's
 	/// keystrokes are read at the same moment the handlers will read them.
@@ -78,7 +96,7 @@ public sealed class SimulationStepper {
 	/// for the preferences panel, and the controls panel is raised over that one.
 	/// </summary>
 	public void Advance(double deltaSeconds) {
-		bool frozen = _outcome.Over || _panels.AnyOpen;
+		bool frozen = _outcome.Over || (_panels.AnyOpen && FreezeOnModal);
 
 		// A replay ticks on the tape's frames instead, each for the time it recorded.
 		if (_tape.Playing || _tape.Frame != null) {
@@ -119,6 +137,10 @@ public sealed class SimulationStepper {
 				ticked = true;
 				frozen = TickLive(emit: true);
 			}
+
+			if (ClientPresentation && !frozen) {
+				PresentClient?.Invoke((float)(_tickAccumulator / SecondsPerTick));
+			}
 		}
 
 		// This frame's own input raised a panel, so nothing ticked: the frame goes on the tape as one
@@ -151,10 +173,17 @@ public sealed class SimulationStepper {
 	private bool TickLive(bool emit) {
 		// Alt+S's freeze is not a panel's: the tick still runs, with only the player's input poll and the
 		// mission poll in it. See SimWorld.TickFrozen.
-		if (_developerKeys.Frozen) {
+		if (ClientPresentation) {
+			PresentClient?.Invoke(1f);
+		} else if (_developerKeys.Frozen) {
 			_world.TickFrozen();
 		} else {
+			BeforeHostTick?.Invoke();
 			_world.Tick();
+		}
+
+		if (!ClientPresentation) {
+			AfterHostTick?.Invoke();
 		}
 
 		_view.AdvanceChain(_developerKeys);

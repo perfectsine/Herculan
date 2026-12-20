@@ -240,7 +240,7 @@ public sealed class SimulatorFrame {
 		_panels.RaisePendingMissionAlert(_outcome.Over);
 		_staging.RaiseStatusAlert(_panels, _scene.World);
 		if (_panels.TakeMissionEnding(out bool quitGame)) {
-			_outcome.End(quitGame);
+			_outcome.End(quitGame, _panels.StatusAlert?.Status ?? -1);
 		}
 
 		ApplyLivePreferences();

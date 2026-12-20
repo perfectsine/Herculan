@@ -77,8 +77,17 @@ public sealed class SimWorld {
 	/// <summary>The impact effects, their lights, the wreckage in the air and the fires.</summary>
 	public EffectPools Effects { get; }
 
-	/// <summary>The player's flown missile and what the cockpit reads of it.</summary>
-	public PlayerMissileState PlayerMissile { get; } = new();
+	/// <summary>
+	/// The mission player's flown missile and what the host cockpit reads of it. A human-flown
+	/// squadmate has its own <see cref="MechObject.MissileState"/>.
+	/// </summary>
+	public PlayerMissileState PlayerMissile => PlayerMech?.MissileState ?? _orphanMissile;
+
+	private readonly PlayerMissileState _orphanMissile = new();
+
+	/// <summary>The flown-missile state of <paramref name="owner"/> when a human is flying it.</summary>
+	internal PlayerMissileState MissileStateOf(SimObject? owner) =>
+		owner is MechObject { LocallyPiloted: true } mech ? mech.MissileState : PlayerMissile;
 
 	/// <summary>The loaded zone's terrain. One zone is active at a time, as in the original.</summary>
 	public HeightGrid Terrain { get; private set; }
@@ -402,12 +411,41 @@ public sealed class SimWorld {
 	internal int GroundShapeFrameCount(int shapeIndex) =>
 		shapeIndex >= 0 && shapeIndex < _groundShapeFrames.Count ? _groundShapeFrames[shapeIndex] : 0;
 
+	/// <summary>A flat-set root's bounding radius, or 0 unbound. This is HERCULAN's own path.</summary>
+	internal int GroundShapeRadius(int shapeIndex) =>
+		shapeIndex >= 0 && shapeIndex < _groundShapeRadii.Count ? _groundShapeRadii[shapeIndex] : 0;
+
 	private IReadOnlyList<int> _groundShapeRadii = Array.Empty<int>();
 	private IReadOnlyList<int> _groundShapeFrames = Array.Empty<int>();
 	private readonly List<GroundShape> _groundShapes = new();
 
 	/// <summary>Ticks elapsed since the world was created.</summary>
 	public long TickCount { get; private set; }
+
+	/// <summary>Sets <see cref="TickCount"/> from a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkTickCount(long tickCount) => TickCount = tickCount;
+
+	/// <summary>Replaces the travelling shots and beam tracers with the host's, for a joiner drawing from snapshots.</summary>
+	internal void ReplaceNetworkShots(List<Projectile> projectiles, List<Rocket> rockets, List<BeamTracer> tracers) {
+		_projectiles.Clear();
+		_projectiles.AddRange(projectiles);
+		_rockets.Clear();
+		_rockets.AddRange(rockets);
+		_tracers.Clear();
+		_tracers.AddRange(tracers);
+	}
+
+	/// <summary>Replaces drop pods with the host's, for a joiner drawing from snapshots.</summary>
+	internal void ReplaceNetworkDropPods(List<MeteorObject> pods) {
+		_meteors.Clear();
+		_meteors.AddRange(pods);
+	}
+
+	/// <summary>Replaces ground shapes with the host's, for a joiner drawing from snapshots.</summary>
+	internal void ReplaceNetworkGroundShapes(List<GroundShape> shapes) {
+		_groundShapes.Clear();
+		_groundShapes.AddRange(shapes);
+	}
 
 	/// <summary>
 	/// How much time the ticks so far stand for, in milliseconds: 40 per tick on the engine's own
@@ -668,7 +706,7 @@ public sealed class SimWorld {
 		PlayTableSound(record.FireSoundId, muzzle);
 
 		if (owner is { LocallyPiloted: true }) {
-			PlayerMissile.Missile = missile;
+			MissileStateOf(owner).Missile = missile;
 		}
 
 		if (owner is MechObject launching
@@ -712,11 +750,9 @@ public sealed class SimWorld {
 		SimClock.TickDelta = tickDelta;
 		_beams.Clear();
 		_impacts.Clear();
-		PlayerMissile.TriggerCleared = false;
+		ClearHumanMissileTriggers();
 
-		if (PlayerMech is { Removed: false, AwaitingDeployment: false } player) {
-			player.PlayerInputTick(this, frozen: true);
-		}
+		PollHumanPilots(frozen: true);
 
 		if (PlayerMech is { Removed: false, Destroyed: false } pilot) {
 			Mission.Poll(this, pilot);
@@ -725,7 +761,7 @@ public sealed class SimWorld {
 		// Sim_RenderFrame still runs under the freeze, and with it the phase-5 flushes and the charge-bar
 		// exchange.
 		Effects.FlushRenderFrameDeletes();
-		PlayerMech?.Weapons.PushGaugeStates();
+		PushHumanGaugeStates();
 	}
 
 	/// <summary>
@@ -739,7 +775,7 @@ public sealed class SimWorld {
 		SimClock.TickDelta = tickDelta;
 		_beams.Clear();
 		_impacts.Clear();
-		PlayerMissile.TriggerCleared = false;
+		ClearHumanMissileTriggers();
 
 		// The effect pool goes first, as it does in Sim_MainTick, where it is walked ahead of the
 		// machine list. That ordering is what gives a tracer a full tick on screen: one spawned while
@@ -753,7 +789,7 @@ public sealed class SimWorld {
 
 		// Sim_MainTick drops the missile-flown flag immediately before it walks the pool these three
 		// share, so it stays up only for as long as a round raises it again.
-		PlayerMissile.Flown = false;
+		ClearHumanMissileFlown();
 
 		for (int i = _tracers.Count - 1; i >= 0; i--) {
 			if (_tracers[i].Tick()) {
@@ -816,11 +852,10 @@ public sealed class SimWorld {
 			}
 		}
 
-		// Sim_PollPlayerInput, straight after the group pass: the player's control law and trigger act
-		// on a machine that has already moved this tick.
-		if (PlayerMech is { Removed: false, AwaitingDeployment: false } player) {
-			player.PlayerInputTick(this, frozen: false);
-		}
+		// Sim_PollPlayerInput, straight after the group pass: each human-flown machine's control law
+		// and trigger act on a machine that has already moved this tick. Retail polls LocalPlayerMech
+		// alone; co-op also polls every human-flown squadmate.
+		PollHumanPilots(frozen: false);
 
 		// The mission's timers, then its triggers. Sim_MainTick runs ActionTimers_Tick (00426b48) and
 		// Actions_EvaluateTriggers back to back and -- the part that is easy to get backwards --
@@ -865,10 +900,54 @@ public sealed class SimWorld {
 
 		// And that frame's Player_PerFrameCockpitUpdate exchanges the power levels with the charge bars, one
 		// push to each tick; see WeaponMounts.PushGaugeStates.
-		PlayerMech?.Weapons.PushGaugeStates();
+		PushHumanGaugeStates();
 
 		TickCount++;
 		ElapsedMilliseconds += elapsedMilliseconds;
+	}
+
+	/// <summary>
+	/// Runs <see cref="MechObject.PlayerInputTick"/> on every human-flown machine still in the
+	/// mission, host first so the retail poll order is unchanged when nobody else is flying.
+	/// </summary>
+	private void PollHumanPilots(bool frozen) {
+		if (PlayerMech is { Removed: false, AwaitingDeployment: false } player) {
+			player.PlayerInputTick(this, frozen);
+		}
+
+		for (int i = 0; i < _objects.Count; i++) {
+			if (_objects[i] is MechObject { Removed: false, AwaitingDeployment: false, HumanPiloted: true } mate
+					&& !ReferenceEquals(mate, PlayerMech)) {
+				mate.PlayerInputTick(this, frozen);
+			}
+		}
+	}
+
+	private void ClearHumanMissileTriggers() {
+		_orphanMissile.TriggerCleared = false;
+		for (int i = 0; i < _objects.Count; i++) {
+			if (_objects[i] is MechObject mech) {
+				mech.MissileState.TriggerCleared = false;
+			}
+		}
+	}
+
+	private void ClearHumanMissileFlown() {
+		_orphanMissile.Flown = false;
+		for (int i = 0; i < _objects.Count; i++) {
+			if (_objects[i] is MechObject mech) {
+				mech.MissileState.Flown = false;
+			}
+		}
+	}
+
+	private void PushHumanGaugeStates() {
+		PlayerMech?.Weapons.PushGaugeStates();
+		for (int i = 0; i < _objects.Count; i++) {
+			if (_objects[i] is MechObject { HumanPiloted: true } mate && !ReferenceEquals(mate, PlayerMech)) {
+				mate.Weapons.PushGaugeStates();
+			}
+		}
 	}
 
 	/// <summary>

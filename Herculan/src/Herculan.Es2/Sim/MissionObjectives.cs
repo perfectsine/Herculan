@@ -57,6 +57,16 @@ public sealed class MissionObjectives {
 	public MissionStatus Status { get; private set; } = MissionStatus.None;
 
 	/// <summary>
+	/// Writes the host's status and outstanding record onto a joiner's copy. This is HERCULAN's own path.
+	/// </summary>
+	internal void ApplyNetworkStatus(MissionStatus status, int outstandingIndex) {
+		Status = status;
+		Outstanding = outstandingIndex >= 0 && outstandingIndex < _objectives.Length
+			? _objectives[outstandingIndex]
+			: null;
+	}
+
+	/// <summary>
 	/// The objective whose failure text the alert would print — <c>DAT_004d1f1c</c>, which the
 	/// evaluator points at the <b>first</b> mandatory record that is not satisfied. Null once they
 	/// all are.

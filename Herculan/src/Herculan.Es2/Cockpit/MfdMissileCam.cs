@@ -309,12 +309,17 @@ public sealed class MfdMissileCamScreen {
 	/// <param name="repaint">Whether the display repaints the whole screen this frame.</param>
 	public MfdMissileCamState Update(SimWorld world, bool locked, int launcherAmmo, long coarseTicks,
 			bool repaint) {
-		if (world.PlayerMissile.Missile != null || locked || repaint) {
+		if (MissileOf(world).Missile != null || locked || repaint) {
 			_shown = Paint(world, locked, launcherAmmo, coarseTicks);
 		}
 
 		return _shown;
 	}
+
+	/// <summary>The flown-missile state the camera rides: the local cockpit's machine, or the host's.</summary>
+	public PlayerMissileState? LocalMissile { get; set; }
+
+	private PlayerMissileState MissileOf(SimWorld world) => LocalMissile ?? world.PlayerMissile;
 
 	/// <summary>
 	/// <c>MfdMissileViewScreen_Paint</c> (<c>0043fe1c</c>), in its own order: a pending flash takes
@@ -326,7 +331,7 @@ public sealed class MfdMissileCamScreen {
 	/// tick.</para>
 	/// </summary>
 	private MfdMissileCamState Paint(SimWorld world, bool locked, int launcherAmmo, long coarseTicks) {
-		if (world.PlayerMissile.Struck) {
+		if (MissileOf(world).Struck) {
 			if (!_flashStarted) {
 				_flashDeadline = coarseTicks + MfdMissileCam.FlashTicks;
 				_flashStartTick = world.TickCount;
@@ -340,16 +345,16 @@ public sealed class MfdMissileCamScreen {
 			}
 
 			_flashStarted = false;
-			world.PlayerMissile.Struck = false;
+			MissileOf(world).Struck = false;
 		}
 
-		if (world.PlayerMissile.Missile is { } missile) {
+		if (MissileOf(world).Missile is { } missile) {
 			if (world.RocketsInFlight.Contains(missile)) {
 				return new MfdMissileCamState(MfdMissileCamPicture.View, 0, MfdMissileCam.ViewFrom(missile),
 					false, false, false);
 			}
 
-			world.PlayerMissile.Missile = null;
+			MissileOf(world).Missile = null;
 		}
 
 		return new MfdMissileCamState(MfdMissileCamPicture.Labels, 0, default,

@@ -2,6 +2,7 @@ using Herculan.Engine.Numerics;
 using Herculan.Engine.Settings;
 using Herculan.Es2.Render;
 using Herculan.Es2.Settings;
+using Herculan.Es2.Net;
 using Herculan.Es2.Sim.Ai;
 using Herculan.Es2.Sim;
 using HercWorks.Core.Data.File;
@@ -424,7 +425,13 @@ public sealed class HddCommandScreen {
 			Point: _recordPoint,
 			Subject: _recordSubject);
 
-		bool reached = World == null || SquadOrders.SendToSlot(World, Squad, SelectedPilot, message);
+		bool reached;
+		if (CoopRuntime.IsJoiner) {
+			CoopRuntime.SendSquadOrder(SelectedPilot, message);
+			reached = true;
+		} else {
+			reached = World == null || SquadOrders.SendToSlot(World, Squad, SelectedPilot, message);
+		}
 
 		// HddCommandScreen_CommitPick (0044db74), which XMIT runs first: an order with a pick saves it as the
 		// pilot's last one, the half its kind names, and one without forgets the last.

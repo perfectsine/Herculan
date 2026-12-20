@@ -253,6 +253,29 @@ public sealed partial class BaseObject {
 	public bool ShowingHulk { get; private set; }
 
 	/// <summary>
+	/// Writes destroyed, hulk, scanner and animation threads from a co-op snapshot.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	internal void ApplyNetworkState(bool destroyed, bool showingHulk, bool scannerActive,
+			Herculan.Engine.Anim.AnimationThread.State? thread0,
+			Herculan.Engine.Anim.AnimationThread.State? thread1) {
+		_destroyed = destroyed;
+		ShowingHulk = showingHulk;
+		_scannerActive = scannerActive;
+		if (thread0 is { } first) {
+			_threads[0]?.Restore(first);
+		}
+
+		if (thread1 is { } second) {
+			_threads[1]?.Restore(second);
+		}
+	}
+
+	/// <summary>The structure's animation threads, for a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal Herculan.Engine.Anim.AnimationThread? NetworkThread(int index) =>
+		index >= 0 && index < _threads.Length ? _threads[index] : null;
+
+	/// <summary>
 	/// The cell a collapsed part's sequence is stepped to — the original's own literal, written
 	/// straight into the shape instance's array at
 	/// <see cref="BaseComponentType.DestroyedSubShape"/>.

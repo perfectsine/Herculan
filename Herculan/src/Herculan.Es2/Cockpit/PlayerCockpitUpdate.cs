@@ -30,7 +30,7 @@ public sealed class PlayerCockpitUpdate(CockpitDisplays displays, CockpitView vi
 		int targetRange = pilotMech.Target is { } weaponTarget
 			? pilotMech.Position.ApproxDistanceTo(weaponTarget.Position)
 			: 0;
-		pilotMech.Weapons.PerFrameUpdate(targetRange, scene.World.PlayerMissile.Flown);
+		pilotMech.Weapons.PerFrameUpdate(targetRange, view.Missile.Flown);
 
 		// The pods' own tick runs from inside that pass in the original, and only ever for the machine
 		// the cockpit belongs to. It is what carries the ECM and Turbo rows' buttons into the sim.
@@ -194,6 +194,7 @@ public sealed class PlayerCockpitUpdate(CockpitDisplays displays, CockpitView vi
 			&& (missileCamSwitch.Holding || squadComm.Transmission is null);
 		var missileCam = hudState.MissileCam;
 		if (missileCamUpdating && scene.World is { } camWorld) {
+			displays.MissileCamScreen.LocalMissile = view.Missile;
 			missileCam = displays.MissileCamScreen.Update(camWorld, pilotMech.LockAcquired,
 				MfdMissileCam.LauncherAmmo(pilotMech.Weapons, weaponRows), ports.CoarseTicks,
 				repaint: !displays.MissileCamUpdatedLastFrame);

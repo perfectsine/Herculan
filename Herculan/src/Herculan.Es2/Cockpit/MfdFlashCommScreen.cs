@@ -1,5 +1,6 @@
 using Herculan.Engine.Settings;
 using Herculan.Es2.Settings;
+using Herculan.Es2.Net;
 using Herculan.Es2.Sim.Ai;
 using Herculan.Es2.Sim;
 
@@ -184,8 +185,14 @@ public sealed class MfdFlashCommScreen {
 	public bool Transmit(SimWorld world, MissionGroup? group) {
 		ArgumentNullException.ThrowIfNull(world);
 
-		bool accepted = SquadOrders.Broadcast(world, group,
-			new SquadOrderMessage((SquadCommand)SelectedVerb));
+		var message = new SquadOrderMessage((SquadCommand)SelectedVerb);
+		bool accepted;
+		if (CoopRuntime.IsJoiner) {
+			CoopRuntime.SendSquadOrder(-1, message);
+			accepted = true;
+		} else {
+			accepted = SquadOrders.Broadcast(world, group, message);
+		}
 
 		// MfdFlashComm_ToggleRowVariant (0043f9d0)'s own bound: it returns immediately unless the row is 4 or 5.
 		if (accepted && _row is >= ToggleableFirstRow and <= ToggleableLastRow) {

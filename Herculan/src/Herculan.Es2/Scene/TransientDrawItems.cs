@@ -397,6 +397,7 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 						var item = RentItem(mesh, transform, texture);
 						item.LightSubject = mech;
 						item.Filing = filing.ObjectEntry(mech);
+						item.EnhancedMesh = model.EnhancedMesh;
 						return item;
 					}, world.HardpointSlot(mech, mount));
 			}

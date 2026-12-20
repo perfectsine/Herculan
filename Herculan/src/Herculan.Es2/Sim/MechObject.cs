@@ -169,11 +169,28 @@ public sealed partial class MechObject : SimObject {
 	/// </summary>
 	public AnimationThread? Thread { get; }
 
-	/// <summary>Whether this is the machine the player pilots. Only it slides on steep ground.</summary>
+	/// <summary>
+	/// Whether this is the machine the mission treats as the player: triggers, data link, the mission
+	/// box, death and <c>[Q]</c> all key off it. In co-op this stays the host. Only it stamps the
+	/// firing line squadmates dodge.
+	/// </summary>
 	public bool IsPlayer { get; set; }
 
+	/// <summary>
+	/// Whether a human is flying this machine. In single-player this is the same as
+	/// <see cref="IsPlayer"/>. In co-op a squadmate a joiner flies is human-piloted without being
+	/// the mission player. This is HERCULAN's own flag.
+	/// </summary>
+	public bool HumanPiloted { get; set; }
+
 	/// <inheritdoc />
-	public override bool LocallyPiloted => IsPlayer;
+	public override bool LocallyPiloted => IsPlayer || HumanPiloted;
+
+	/// <summary>
+	/// This machine's flown electro-optical missile, when a human is flying it. The host's is also
+	/// <see cref="SimWorld.PlayerMissile"/>.
+	/// </summary>
+	public PlayerMissileState MissileState { get; } = new();
 
 	/// <inheritdoc />
 	/// <remarks><c>Mech_Constructor</c> (<c>00415bb0</c>) writes 0 at <c>0x00415d35</c>.</remarks>
@@ -290,6 +307,9 @@ public sealed partial class MechObject : SimObject {
 			Scanner = active;
 		}
 	}
+
+	/// <summary>Writes the radar mode from a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkScanner(bool active) => Scanner = active;
 
 	/// <inheritdoc />
 	public override bool ScannerActive => Scanner;
@@ -481,7 +501,7 @@ public sealed partial class MechObject : SimObject {
 	/// docs/retail/simulation/ai-dispatch.md#the-ai-tick--mech_aitick-00411cec.
 	/// </summary>
 	private void MoveTick(SimWorld world) {
-		if (Flight is { } flight && !IsPlayer) {
+		if (Flight is { } flight && !LocallyPiloted) {
 			// Retail never reaches an AI-controlled RAZOR, whose walker move would fault
 			// (docs/retail/simulation/razor-flight.md#how-the-flyer-paths-are-reached). This engine flies one on
 			// its neutral controls rather than modelling the fault; see FlightTick.

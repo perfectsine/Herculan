@@ -185,7 +185,9 @@ internal sealed class MissionDrawables : IDisposable {
 					continue;
 				}
 
-				var part = new SceneItem(cellMeshes[i], transform(), textureHandle);
+				var part = new SceneItem(cellMeshes[i], transform(), textureHandle) {
+					EnhancedMesh = model.EnhancedMesh
+				};
 				into.Add(part);
 				if (cell.Leaf is { } leaf) {
 					if (!groups.TryGetValue(leaf.Tree, out var group)) {
@@ -202,7 +204,9 @@ internal sealed class MissionDrawables : IDisposable {
 		}
 
 		if (_modelMeshes.TryGetValue(model.Key, out var mesh)) {
-			into.Add(new SceneItem(mesh, transform(), textureHandle));
+			into.Add(new SceneItem(mesh, transform(), textureHandle) {
+				EnhancedMesh = model.EnhancedMesh
+			});
 			return true;
 		}
 
@@ -361,7 +365,9 @@ internal sealed class MissionDrawables : IDisposable {
 		}
 
 		if (model.Atlas != null) {
-			_modelTextures[model.Key] = Keep(model.Atlas.Upload(_gl, indexed: true));
+			_modelTextures[model.Key] = Keep(model.EnhancedMesh
+				? model.Atlas.Upload(_gl, linear: true)
+				: model.Atlas.Upload(_gl, indexed: true));
 		}
 	}
 

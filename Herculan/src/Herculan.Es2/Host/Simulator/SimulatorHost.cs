@@ -19,6 +19,7 @@ using Herculan.Es2.Shell;
 using Herculan.Es2.Sim.Ai;
 using Herculan.Es2.Sim;
 using Herculan.Es2.View;
+using Herculan.Es2.Net;
 using Herculan.Es2.World;
 using Silk.NET.Input;
 using Silk.NET.Maths;
@@ -68,6 +69,9 @@ sealed class SimulatorHost : IDisposable {
 	private readonly CustomHostActions _customHost;
 	private readonly HddGamepad _hddPad = new();
 	private readonly PanelGamepad _panelPad = new();
+	private bool _sentMatchPause;
+	private bool _sentMatchEnd;
+	private int _matchEndFlushFrames;
 
 	// The left stick's click: FLASH COMM's six orders. The right stick's: the MFD's six screens, then the Heads-Down
 	// Display's two pages. Each label radius keeps its ring's neighbouring labels apart.
@@ -140,7 +144,11 @@ sealed class SimulatorHost : IDisposable {
 		var mission = start.Mission;
 
 		_art = LoadCockpitArt(start);
-		_view = new CockpitView(_scene, _art, staging.Start, _keyMap);
+		_view = new CockpitView(_scene, _art, staging.Start, _keyMap, CoopRuntime.PilotOf(_scene));
+		if (CoopRuntime.Session is { Role: CoopRole.Host } hostSession) {
+			var files = CoopRuntime.ReadHandoff(start.ScriptPath);
+			hostSession.SendStartMission(files.Script, files.Player, files.Counters, files.Text);
+		}
 
 		_window = new EngineWindow(window, $"HERCULAN Engine — zone {mission.Header.ZoneIndex}");
 
@@ -199,6 +207,19 @@ sealed class SimulatorHost : IDisposable {
 		_frame = new SimulatorFrame(start, _art, _view, _displays, _panels, tape, _recording, _developerKeys, staging,
 			_outcome, _input, _windowKeys, _menuBar, () => Fit().Frame, _keyMap);
 		_frame.Stepper.Ticked += () => _debugProbes.SampleBeams(_scene.World);
+		_frame.Stepper.ClientPresentation = CoopRuntime.IsJoiner;
+		_frame.Stepper.FreezeOnModal = !CoopRuntime.IsJoiner;
+		_frame.Stepper.PresentClient = alpha => CoopRuntime.JoinerPresent(_scene.World, _scene, _view.PilotMech, alpha);
+		_frame.Stepper.BeforeHostTick = () => {
+			if (CoopRuntime.IsHost) {
+				CoopRuntime.ApplyJoinerInputs(_scene.World, _scene);
+			}
+		};
+		_frame.Stepper.AfterHostTick = () => {
+			if (CoopRuntime.IsHost) {
+				CoopRuntime.HostTick(_scene.World, _scene);
+			}
+		};
 		if (_developerMap != null) {
 			_developerMap.Stepper = _frame.Stepper;
 		}
@@ -238,8 +259,14 @@ sealed class SimulatorHost : IDisposable {
 
 	// MainWndProc's WM_KILLFOCUS calls Sim_Suspend (0045f0b8) and its WM_SETFOCUS Sim_Resume (0045f0ec); see
 	// SimulatorFrame.Suspend. A --screenshot run is not held, so a capture never waits on the window having the focus.
+	// A co-op session keeps running without the focus: two windows on one machine would otherwise freeze
+	// whichever peer is not clicked, and the host would stop ticking and sending snapshots.
 	private void OnFocusChanged(bool focused) {
-		if (_options.ScreenshotPath != null) {
+		if (_options.ScreenshotPath != null || CoopRuntime.Active) {
+			if (focused && _frame.Suspended) {
+				_frame.Resume();
+			}
+
 			return;
 		}
 
@@ -262,8 +289,8 @@ sealed class SimulatorHost : IDisposable {
 	// pilot's roster index over three, and which three are in the mission is only known here.
 	private static CockpitArt? LoadCockpitArt(SimulatorStart start) {
 		var scene = start.Scene;
-		var mission = start.Mission;
-		var cockpitArt = mission.Player?.TypeName is { } pilotHerc
+		string? pilotHerc = CoopRuntime.PilotTypeName(scene);
+		var cockpitArt = pilotHerc != null
 			? CockpitArt.Load(start.Content, pilotHerc, scene.Theater.PaletteName,
 				scene.World.Objects.OfType<MechObject>().Select(m => m.Name).Distinct(),
 				start.SquadPlacements
@@ -277,7 +304,7 @@ sealed class SimulatorHost : IDisposable {
 				Console.Error.WriteLine("No HUD sprite banks could be loaded — canopy art only.");
 			}
 			if (cockpitArt.ColorSchemeIndex < 0) {
-				Console.Error.WriteLine($"No cockpit colour scheme — {mission.Player!.TypeName}.DAT unreadable, so slots "
+				Console.Error.WriteLine($"No cockpit colour scheme — {pilotHerc}.DAT unreadable, so slots "
 					+ $"{CockpitPalette.CockpitSchemeFirstSlot}+ keep the theater's filler colour.");
 			}
 			if (!cockpitArt.ClipRegionsLoaded) {
@@ -316,7 +343,11 @@ sealed class SimulatorHost : IDisposable {
 			_outcome.QuitGame = true;
 		}
 
-		if ((_start.ShellLaunch != null || _start.TapePlayer != null) && _scene.World.PlayerMech is { } endPlayer) {
+		if (CoopRuntime.IsHost) {
+			FlushMatchEnd(force: true);
+		}
+
+		if (!CoopRuntime.IsJoiner && (_start.ShellLaunch != null || _start.TapePlayer != null) && _scene.World.PlayerMech is { } endPlayer) {
 			var (results, counters) = MissionResults.Write(_scene.World, endPlayer);
 			string resultsFolder = Path.GetDirectoryName(_start.ScriptPath) ?? ".";
 			if (ShellWorkingFiles.TryWrite(() => {
@@ -387,6 +418,10 @@ sealed class SimulatorHost : IDisposable {
 		// ended it: Close raises Closing at once, and OnClosing disposes what the rest of a frame still reads,
 		// ImGui's context among it.
 		if (_outcome.Over) {
+			if (CoopRuntime.IsHost && !FlushMatchEnd(force: false)) {
+				return;
+			}
+
 			_window.Close();
 			return;
 		}
@@ -410,14 +445,29 @@ sealed class SimulatorHost : IDisposable {
 		// sticks and triggers drive nothing while the Heads-Down Display has them (HddGamepad.HoldsAxes); and its A and B
 		// nothing while they work a retail panel (PanelGamepad).
 		if (_joystick != null) {
-			_joystick.Muted = _menuBar.Up || _pauseMenu.Showing || _orderRadial.MutesStick || _screenRadial.MutesStick;
+			_joystick.Muted = !_window.Host.IsFocused || _menuBar.Up || _pauseMenu.Showing
+				|| _orderRadial.MutesStick || _screenRadial.MutesStick;
 			_joystick.PadAxesMuted = _hddPad.HoldsAxes;
 			_joystick.PanelButtonsTaken = _panelPad.Active;
 		}
 
 		ReadStickKeys();
 
+		CoopRuntime.Session?.Poll();
+		SyncCoopPause();
+		FollowHostMatchEnd();
+
+		if (_outcome.Over) {
+			return;
+		}
+
 		if (_frame.Held) {
+			if (CoopRuntime.IsJoiner) {
+				CoopRuntime.JoinerPresent(_scene.World, _scene, _view.PilotMech, 1f);
+				_panels.RaisePendingMissionAlert(_outcome.Over);
+				FollowHostMatchEnd();
+			}
+
 			return;
 		}
 
@@ -432,6 +482,7 @@ sealed class SimulatorHost : IDisposable {
 		_scripting?.ApplyPending(_scene.World);
 
 		_frame.Update(deltaSeconds);
+		FollowHostMatchEnd();
 		ApplyTerrainTexture();
 		_world?.ApplyFloraVisible();
 		RefreshDrawItems();
@@ -447,6 +498,75 @@ sealed class SimulatorHost : IDisposable {
 		_debugProbes.Sample(_view.PilotMech);
 	}
 
+	// Host: keep the window up long enough for the ending snapshot to leave. Returns whether the
+	// window may close. This is HERCULAN's own path.
+	private bool FlushMatchEnd(bool force) {
+		if (!CoopRuntime.IsHost) {
+			return true;
+		}
+
+		if (!_sentMatchEnd) {
+			int status = _outcome.EndStatus >= 0
+				? _outcome.EndStatus
+				: _outcome.QuitGame ? StatusAlertPanel.ExitGameStatus : (int)_scene.World.Mission.Objectives.Status;
+			CoopRuntime.HostEndMatch(_scene.World, _outcome.QuitGame, status);
+			_sentMatchEnd = true;
+			_matchEndFlushFrames = 8;
+		}
+
+		CoopRuntime.Session?.Poll();
+		if (!force && _matchEndFlushFrames-- > 0) {
+			return false;
+		}
+
+		return true;
+	}
+
+	// Joiner: the host ended the match, or the host dropped, so leave for the shell.
+	private void FollowHostMatchEnd() {
+		if (!CoopRuntime.IsJoiner || _outcome.Over) {
+			return;
+		}
+
+		if (_scene.World.Mission.MatchOver) {
+			_outcome.End(quitGame: false, (int)_scene.World.Mission.MatchEndStatus);
+			return;
+		}
+
+		if (CoopRuntime.Session is { Active: false }) {
+			_outcome.End();
+		}
+	}
+
+	// Host pause and F12 freeze the match; a joiner's own panels freeze only that joiner.
+	private void SyncCoopPause() {
+		if (CoopRuntime.Session is not { } session) {
+			return;
+		}
+
+		if (CoopRuntime.IsHost) {
+			bool hold = _frame.Paused || _panels.AnyOpen;
+			if (hold != _sentMatchPause) {
+				session.SendEvent(CoopEventKind.Pause, hold ? 1 : 0);
+				_sentMatchPause = hold;
+			}
+
+			return;
+		}
+
+		if (!CoopRuntime.IsJoiner) {
+			return;
+		}
+
+		if (session.MatchPaused) {
+			if (!_frame.Paused) {
+				_frame.Pause();
+			}
+		} else if (_frame.Paused && !_pauseMenu.Showing) {
+			_frame.Unpause();
+		}
+	}
+
 	// Reads the host's own actions: the menu bar, the pause menu and the two radials. A Custom profile binds them
 	// (CustomHostActions); in Original mode they are a gamepad's Select/Back, Start and stick clicks (GamepadHostButtons),
 	// which an Original map never reads (ControllerDevice.Reserved). Nothing is read while the window is out of focus.
@@ -459,7 +579,7 @@ sealed class SimulatorHost : IDisposable {
 	private void ReadGamepad() {
 		_input.LiveKeys?.HeldByHost.Clear();
 		_input.LiveKeys?.RepeatedByHost.Clear();
-		if (_inputContext == null || _options.ScreenshotPath != null || _frame.Suspended) {
+		if (_inputContext == null || _options.ScreenshotPath != null || _frame.Suspended || !_window.Host.IsFocused) {
 			_orderRadial.Cancel();
 			_screenRadial.Cancel();
 			return;
@@ -502,8 +622,8 @@ sealed class SimulatorHost : IDisposable {
 	// reads the stick's trigger alone. After the mute is set for the frame, so both are quiet whenever the stick is; a
 	// replay's keys are the tape's.
 	private void ReadStickKeys() {
-		if (_inputContext == null || _options.ScreenshotPath != null || _frame.Suspended || _tape.Playing
-				|| _joystick == null || _input.LiveKeys is not { } liveKeys) {
+		if (_inputContext == null || _options.ScreenshotPath != null || _frame.Suspended || !_window.Host.IsFocused
+				|| _tape.Playing || _joystick == null || _input.LiveKeys is not { } liveKeys) {
 			return;
 		}
 
@@ -523,7 +643,7 @@ sealed class SimulatorHost : IDisposable {
 			return;
 		}
 
-		bool allowed = _options.ScreenshotPath == null && !_frame.Suspended && RadialAllowed()
+		bool allowed = _options.ScreenshotPath == null && !_frame.Suspended && _window.Host.IsFocused && RadialAllowed()
 			&& _art?.HeadsDown != null && _view.Pan.AtHeadsDown && !_orderRadial.MutesStick && !_screenRadial.MutesStick;
 		_hddPad.Update(_inputContext, _input, _window.ClientSize, deltaSeconds, allowed,
 			damagePage: _displays.Hud.Hdd == HddPage.DamageDetail, _keyMap,
@@ -537,8 +657,8 @@ sealed class SimulatorHost : IDisposable {
 			return;
 		}
 
-		bool allowed = _options.ScreenshotPath == null && !_frame.Suspended && !_tape.Playing && _panels.AnyOpen
-			&& !_menuBar.Up;
+		bool allowed = _options.ScreenshotPath == null && !_frame.Suspended && _window.Host.IsFocused && !_tape.Playing
+			&& _panels.AnyOpen && !_menuBar.Up;
 		_panelPad.Update(_inputContext, _input.LiveKeys, _panels, _keyMap, allowed, deltaSeconds);
 	}
 

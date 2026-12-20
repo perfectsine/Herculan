@@ -133,6 +133,13 @@ public sealed class SceneItem {
 	public bool RgbTexture { get; set; }
 
 	/// <summary>
+	/// Whether this item is a remeshed HERC: RGB albedo, sun plus a small ambient, retail fog.
+	/// Vanilla palette shading stays on every other surface. See
+	/// <c>Herculan.Es2.Render.EnhancedHercs</c>.
+	/// </summary>
+	public bool EnhancedMesh { get; set; }
+
+	/// <summary>
 	/// The <c>TSBSPPart</c> this item draws a child of, or null for geometry under none — see
 	/// <see cref="BspDrawGroup"/>. The renderer paints a group's items together, in the tree's order
 	/// for the eye, rather than where the item list puts them.
@@ -159,6 +166,7 @@ public sealed class SceneItem {
 		CellQuantisedFog = false;
 		GroundFill = false;
 		RgbTexture = false;
+		EnhancedMesh = false;
 		BspGroup = null;
 		BspLeaf = 0;
 		PaintLayer = 0;
@@ -724,6 +732,7 @@ public sealed class SceneRenderer : IDisposable {
 	private int _uploadedFullbright = -1;
 	private int _uploadedGroundFill = -1;
 	private int _uploadedRgbTexture = -1;
+	private int _uploadedEnhancedMesh = -1;
 	private float _uploadedFogBias = float.NaN;
 	private uint _uploadedTexture = uint.MaxValue;
 	private int _uploadedTextureEnabled = -1;
@@ -796,6 +805,7 @@ public sealed class SceneRenderer : IDisposable {
 		_uploadedFullbright = -1;
 		_uploadedGroundFill = -1;
 		_uploadedRgbTexture = -1;
+		_uploadedEnhancedMesh = -1;
 		_uploadedFogBias = float.NaN;
 		_uploadedTexture = uint.MaxValue;
 		_uploadedTextureEnabled = -1;
@@ -1168,6 +1178,12 @@ public sealed class SceneRenderer : IDisposable {
 		if (rgbTexture != _uploadedRgbTexture) {
 			_shader.SetInt("uRgbTexture", rgbTexture);
 			_uploadedRgbTexture = rgbTexture;
+		}
+
+		int enhancedMesh = item.EnhancedMesh ? 1 : 0;
+		if (enhancedMesh != _uploadedEnhancedMesh) {
+			_shader.SetInt("uEnhancedMesh", enhancedMesh);
+			_uploadedEnhancedMesh = enhancedMesh;
 		}
 
 		float fogBias = item.CellQuantisedFog ? _cellFogBias : 0f;

@@ -4,6 +4,7 @@ using Herculan.Engine.Settings;
 using Herculan.Es2.Host.Install;
 using Herculan.Es2.Host.Shell;
 using Herculan.Es2.Input;
+using Herculan.Es2.Net;
 using Herculan.Es2.Install;
 using Herculan.Es2.Settings;
 using HercWorks.Core.Io.Transform;
@@ -115,11 +116,35 @@ public sealed class Es2GameModule(EditorTurn editor) : IGameModule {
 				return MovieHost.Run(root, session.Disc, _options.MoviePath, common.ScreenshotPath, common.SilentAudio);
 			}
 
+			StartCoopFromOptions(root);
 			return common.RunMission && !context.Switched
 				? Launcher.RunMission(session, context.Window(), _options)
 				: Launcher.RunShellLoop(session, context.Window(), _options, editor);
 		} finally {
+			CoopRuntime.Stop();
 			_session = null;
+		}
+	}
+
+	private void StartCoopFromOptions(string installRoot) {
+		if (_options.HostPort is { } port) {
+			var session = new CoopSession(CoopRole.Host, installRoot, Environment.MachineName);
+			if (session.StartHost(port)) {
+				CoopRuntime.Session = session;
+				session.BroadcastLobby("");
+			} else {
+				Console.Error.WriteLine(session.LastError);
+				session.Dispose();
+			}
+		} else if (_options.JoinAddress is { } address
+				&& CoopProtocol.TryParseEndpoint(address, out string host, out int joinPort)) {
+			var session = new CoopSession(CoopRole.Joiner, installRoot, Environment.MachineName);
+			if (session.StartJoin(host, joinPort)) {
+				CoopRuntime.Session = session;
+			} else {
+				Console.Error.WriteLine(session.LastError);
+				session.Dispose();
+			}
 		}
 	}
 }

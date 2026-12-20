@@ -62,6 +62,33 @@ public sealed class MissionRuntime {
 	public MissionStatus PendingAlert { get; set; } = MissionStatus.None;
 
 	/// <summary>
+	/// Whether the host has ended the co-op match: quit, failed, succeeded, or closed the window.
+	/// Joiners read this from the snapshot and leave for the shell. This is HERCULAN's own path.
+	/// </summary>
+	public bool MatchOver { get; set; }
+
+	/// <summary>
+	/// Whether the host left the game as well as the mission. Joiners still return to the shell.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	public bool MatchQuitGame { get; set; }
+
+	/// <summary>
+	/// The status-alert row the host ended on, or <see cref="MissionStatus.None"/> while the match
+	/// is still running. This is HERCULAN's own path.
+	/// </summary>
+	public MissionStatus MatchEndStatus { get; set; } = MissionStatus.None;
+
+	/// <summary>Records that the host has ended the match. This is HERCULAN's own path.</summary>
+	/// <param name="quitGame">Whether the host left the game as well as the mission.</param>
+	/// <param name="status">The status-alert row the host ended on.</param>
+	public void NoteMatchEnd(bool quitGame, MissionStatus status) {
+		MatchOver = true;
+		MatchQuitGame = quitGame;
+		MatchEndStatus = status;
+	}
+
+	/// <summary>
 	/// <c>DAT_004a9ef4</c> — the mission counters, which are the campaign's flag array for the length
 	/// of a mission: they start from <c>mission.var</c> (<see cref="LoadCounters"/>) and
 	/// <c>Mission_WriteResults</c> (<c>0042412c</c>) writes them back to it as the mission ends (<see cref="MissionResults"/>). See

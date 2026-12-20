@@ -85,11 +85,11 @@ public static class ShellTrainingLaunch {
 	/// <param name="random">VSHELL's generator, which both draw from.</param>
 	public static ShellTrainingHandoff? Write(string directory, GameContent content, SimulatorPreferences options,
 			int row, bool instantAction, SimRandom random, short[] clearList, PlayerSave? held, out string? failure,
-			MissionGenerating? generating = null, bool ownWorld = false) {
+			MissionGenerating? generating = null, bool ownWorld = false, bool wholeSquad = false, int minimumSquad = 1) {
 		int Roll(short bound) => random.NextBelow(bound);
 		return NewCareer(content, options, row, Roll, held, out failure) is var (game, hangar)
 			? Load(directory, content, options, row, ShellCareerMissions.MissionPath(content, 0, row), instantAction, Roll, clearList, game, hangar,
-				out failure, generating, ownWorld)
+				out failure, generating, ownWorld, wholeSquad, minimumSquad)
 			: null;
 	}
 
@@ -126,9 +126,12 @@ public static class ShellTrainingLaunch {
 	/// <param name="game">The game <see cref="NewCareer"/> started.</param>
 	/// <param name="generating">Told what the mission load is handed.</param>
 	/// <param name="ownWorld">Whether to keep the mission's own theater and time of day (<see cref="PracticeHeader"/>).</param>
+	/// <param name="wholeSquad">Fields every squadmate (<see cref="BuildSquad"/>).</param>
+	/// <param name="minimumSquad">The smallest squad to field, counting the player. Co-op raises this so each joiner has a machine.</param>
 	public static ShellTrainingHandoff? Load(string directory, GameContent content, SimulatorPreferences options, int row,
 			string? missionPath, bool instantAction, Func<short, int> roll, short[] clearList, PlayerSave game,
-			ShellHangar hangar, out string? failure, MissionGenerating? generating = null, bool ownWorld = false) {
+			ShellHangar hangar, out string? failure, MissionGenerating? generating = null, bool ownWorld = false,
+			bool wholeSquad = false, int minimumSquad = 1) {
 		if (missionPath == null) {
 			failure = $"gam\\career.dat or missions.bin has no stage-0 mission {row}.";
 			return null;
@@ -140,7 +143,7 @@ public static class ShellTrainingLaunch {
 		}
 
 		return Load(directory, content, options, row, missionPath, msn, text, instantAction, roll, clearList, game, hangar,
-			out failure, generating, ownWorld);
+			out failure, generating, ownWorld, wholeSquad, minimumSquad);
 	}
 
 	/// <summary>
@@ -154,10 +157,11 @@ public static class ShellTrainingLaunch {
 	/// <param name="text">The mission's text, or null.</param>
 	/// <param name="ownWorld">Keeps the mission's own theater and time of day (<see cref="PracticeHeader"/>).</param>
 	/// <param name="wholeSquad">Fields every squadmate (<see cref="BuildSquad"/>).</param>
+	/// <param name="minimumSquad">The smallest squad to field, counting the player. Co-op raises this so each joiner has a machine.</param>
 	public static ShellTrainingHandoff? Load(string directory, GameContent content, SimulatorPreferences options, int row,
 			string missionPath, byte[] msn, byte[]? text, bool instantAction, Func<short, int> roll, short[] clearList,
 			PlayerSave game, ShellHangar hangar, out string? failure, MissionGenerating? generating = null, bool ownWorld = false,
-			bool wholeSquad = false) {
+			bool wholeSquad = false, int minimumSquad = 1) {
 		// MsnGen_SeedCampaignFlags: a training load clears the flag array first.
 		var flags = new short[MissionGenerator.CampaignFlagCount];
 		ShellCareerMissions.SeedDrawnFlags(flags, roll);
@@ -176,7 +180,7 @@ public static class ShellTrainingLaunch {
 			return null;
 		}
 
-		int positions = BuildSquad(content, options, row, instantAction, mission, hangar, wholeSquad);
+		int positions = BuildSquad(content, options, row, instantAction, mission, hangar, wholeSquad, minimumSquad);
 
 		// The flag array as the load left it is the career's.
 		for (int i = 0; i < flags.Length; i++) {
@@ -208,9 +212,10 @@ public static class ShellTrainingLaunch {
 	/// <param name="mission">The mission whose group 0 gives the positions in play.</param>
 	/// <param name="hangar">The hangar <see cref="NewCareer"/> left.</param>
 	/// <param name="wholeSquad">Whether the last squadmate is put on strength too.</param>
+	/// <param name="minimumSquad">The smallest squad to field, counting the player.</param>
 	internal static int BuildSquad(GameContent content, SimulatorPreferences options, int row, bool instantAction,
-			MissionGenerator mission, ShellHangar hangar, bool wholeSquad) {
-		int positions = mission.SquadPositions;
+			MissionGenerator mission, ShellHangar hangar, bool wholeSquad, int minimumSquad = 1) {
+		int positions = Math.Clamp(Math.Max(mission.SquadPositions, minimumSquad), 1, 4);
 		hangar.SetPositionsInPlay(positions);
 
 		var player = PilotsMissionMachine(row, instantAction)
@@ -225,7 +230,11 @@ public static class ShellTrainingLaunch {
 		// member goes on strength one iteration late and the last never does. See the doc.
 		var squad = hangar.SquadMembers;
 		for (int member = 0; member < positions - 1 && member < squad.Count; member++) {
-			if (Machine(mission.Herc(mission.SquadMember(member + 1))) is { } machine) {
+			ShellBayMachine? machine = member + 1 < mission.SquadPositions
+				? Machine(mission.Herc(mission.SquadMember(member + 1)))
+				: null;
+			machine ??= hangar.Bay(0)?.Copy();
+			if (machine != null) {
 				hangar.Deliver(member + 1, machine);
 			}
 
@@ -234,13 +243,61 @@ public static class ShellTrainingLaunch {
 			hangar.SetSquadPosition(member, member + 1);
 		}
 
-		// The update the loop owes the last member, on the position it was given.
+		// The update the loop owes the last member, on the position it was given. Co-op also puts
+		// every earlier wingman on strength, since a joiner can only fly a machine that deployed.
 		int lastPosition = Math.Min(positions - 1, squad.Count);
 		if (wholeSquad && lastPosition > 0) {
-			hangar.UpdateOnStrength(lastPosition);
+			for (int position = 1; position <= lastPosition; position++) {
+				hangar.UpdateOnStrength(position);
+			}
 		}
 
 		return positions;
+	}
+
+	/// <summary>
+	/// Puts enough machines on strength for a co-op host's joiners. A campaign hangar keeps its own
+	/// squad where it already has one; empty positions take a copy of the player's machine. This is
+	/// HERCULAN's own path.
+	/// </summary>
+	/// <param name="hangar">The hangar the mission is about to export.</param>
+	/// <param name="needed">How many machines to field, counting the player.</param>
+	internal static void FieldCoopSquad(ShellHangar hangar, int needed) {
+		needed = Math.Clamp(needed, 1, 4);
+		if (needed <= 1) {
+			return;
+		}
+
+		if (hangar.SquadPositions < needed) {
+			hangar.SetPositionsInPlay(needed);
+		}
+
+		var source = hangar.Player is { Bay: >= 0 } pilot ? hangar.Bay(pilot.Bay) : hangar.Bay(0);
+		var squad = hangar.SquadMembers;
+		for (int position = 1; position < needed && position - 1 < squad.Count; position++) {
+			if (hangar.SquadMemberAt(position) is { OnStrength: true } fielded
+					&& hangar.Bay(fielded.Bay) is { IsBuilt: true }) {
+				continue;
+			}
+
+			int member = hangar.SquadMemberIndexAt(position);
+			if (member < 0) {
+				member = position - 1;
+			}
+
+			if (member < 0 || member >= squad.Count) {
+				continue;
+			}
+
+			int bay = squad[member].Bay >= 0 ? squad[member].Bay : position;
+			if (hangar.Bay(bay) == null && source != null) {
+				hangar.Deliver(bay, source.Copy());
+			}
+
+			ShellHangar.SetBay(squad[member], bay);
+			hangar.SetSquadPosition(member, position);
+			hangar.UpdateOnStrength(position);
+		}
 	}
 
 	/// <summary>

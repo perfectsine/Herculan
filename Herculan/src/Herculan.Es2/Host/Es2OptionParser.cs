@@ -3,6 +3,7 @@ using Herculan.Engine.Input;
 using Herculan.Es2.Cockpit;
 using Herculan.Es2.Install;
 using Herculan.Es2.Shell;
+using Herculan.Es2.Net;
 using Herculan.Es2.Sim;
 
 namespace Herculan.Es2.Host;
@@ -322,6 +323,19 @@ static class Es2OptionParser {
 				// the squadmate AI from the command line; an order that wants a pick takes the map centre.
 				staging.HddTransmit = true;
 				return true;
+			case "--host":
+				// Listen for LAN co-op joiners. Optional port, default 7777. This engine's own flag.
+				options.HostPort = CoopProtocol.DefaultPort;
+				if (OptionValues.TryReadOptionalInt(args, ref i, 1, 65535, out int hostPort)) {
+					options.HostPort = hostPort;
+				}
+				return true;
+			case "--join":
+				// Join a LAN co-op host by IP, optionally ip:port. This engine's own flag.
+				if (OptionValues.TryReadString(args, ref i, errors, out string joinAddress)) {
+					options.JoinAddress = joinAddress;
+				}
+				return true;
 			case "--developer":
 				// DBSIM's own -SPRUNKNOWN: the developer keys. See DeveloperKeys and docs/retail/key-bindings.md.
 				options.DeveloperMode = true;
@@ -387,6 +401,8 @@ static class Es2OptionParser {
 		  --install-disc-files        also copy the movies, instructor clips and manual
 
 		  Developer
+		  --host [port]               host a LAN co-op session (default port 7777)
+		  --join <ip[:port]>          join a LAN co-op host
 		  --developer                 the developer keys
 
 		  Staged state (with --screenshot, or in an interactive run)

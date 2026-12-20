@@ -26,13 +26,13 @@ public sealed partial class MechObject {
 	/// Twist angle, <c>mech+0x298</c>, a binary angle relative to the machine's own heading. Positive
 	/// is the direction <see cref="MechControls.TorsoTwist"/> positive drives it.
 	/// </summary>
-	public short TorsoTwistAngle { get; private set; }
+	public short TorsoTwistAngle { get; internal set; }
 
 	/// <summary>Pitch rate, <c>mech+0x296</c>.</summary>
 	public short TorsoPitchRate { get; private set; }
 
 	/// <summary>Pitch angle, <c>mech+0x29a</c>. Positive looks up.</summary>
-	public short TorsoPitchAngle { get; private set; }
+	public short TorsoPitchAngle { get; internal set; }
 
 	/// <summary>
 	/// <c>Mech_TorsoTwistTick</c> (<c>0041a550</c>) — one tick of the twist axis.

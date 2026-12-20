@@ -135,6 +135,36 @@ public sealed class Projectile {
 	/// <summary>Where the shot is, in world units.</summary>
 	public Vec3i Position => new(_frame.X, _frame.Y, _frame.Z);
 
+	/// <summary>The shot's euler triple: pitch, roll and heading.</summary>
+	public (short X, short Y, short Z) Euler => (_eulerX, _eulerY, _eulerZ);
+
+	/// <summary>
+	/// A presentation copy of a host shot, for a joiner that draws from snapshots and does not tick.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	internal static Projectile ForNetwork(ProjectileData.Projectile data, BulletType record, Vec3i position,
+			(short X, short Y, short Z) aim, SimObject? owner, int animationFrame = 0) {
+		var shot = new Projectile(data, record, position, aim, owner);
+		shot.AnimationFrame = animationFrame;
+		return shot;
+	}
+
+	private Projectile(ProjectileData.Projectile projectile, BulletType record, Vec3i position,
+			(short X, short Y, short Z) aim, SimObject? owner) {
+		Data = projectile;
+		_record = record;
+		Owner = owner;
+		_eulerX = aim.X;
+		_eulerY = aim.Y;
+		_eulerZ = aim.Z;
+		_frameStale = true;
+		_frame.X = position.X;
+		_frame.Y = position.Y;
+		_frame.Z = position.Z;
+		Speed = projectile.Speed;
+		_animationTimer = record.FrameInterval;
+	}
+
 	/// <summary>How far along its life the shot is, against <see cref="BulletType.Lifetime"/> scaled by <see cref="BulletCatalog.AgeRate"/>.</summary>
 	public short Age => _age;
 

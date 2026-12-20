@@ -151,7 +151,6 @@ public static class Detection {
 			}
 		}
 
-		SimObject? player = null;
 		for (int i = 0; i < objects.Count; i++) {
 			var self = objects[i];
 			if (!InSensorModel(self) || self.Neutralised || self.Side != MissionSide.Human) {
@@ -159,15 +158,20 @@ public static class Detection {
 			}
 
 			if (self.LocallyPiloted) {
-				player = self;
 				continue;
 			}
 
 			Sweep(world, self);
 		}
 
-		if (player != null) {
-			Sweep(world, player);
+		for (int i = 0; i < objects.Count; i++) {
+			var self = objects[i];
+			if (!InSensorModel(self) || self.Neutralised || self.Side != MissionSide.Human
+					|| !self.LocallyPiloted) {
+				continue;
+			}
+
+			Sweep(world, self);
 		}
 
 		for (int i = 0; i < objects.Count; i++) {

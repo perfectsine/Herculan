@@ -55,6 +55,15 @@ public sealed class FireEffect {
 		Position = owner.Position;
 	}
 
+	/// <summary>Rebuilds a fire for a joiner drawing from snapshots. This is HERCULAN's own path.</summary>
+	internal static FireEffect ForNetwork(SimObject owner, short componentIndex, Vec3i localPoint,
+			int shapeIndex, int frameCount, short loops, int frame, Vec3i position) {
+		var fire = new FireEffect(owner, componentIndex, localPoint, shapeIndex, frameCount, loops);
+		fire.Frame = frame;
+		fire.Position = position;
+		return fire;
+	}
+
 	/// <summary>What is burning — <c>obj+0x4a</c>, and what <see cref="EffectPools.ReleaseFires"/> matches on.</summary>
 	public SimObject Owner { get; }
 

@@ -72,6 +72,16 @@ public sealed class ShieldCharge {
 	/// <summary>Charge held on the front facing (<c>+0x222</c>).</summary>
 	public short Front => _front;
 
+	/// <summary>Writes both facings from a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkCharge(short front, short rear) {
+		_front = front;
+		Rear = rear;
+	}
+
+	/// <summary>Writes shield balance from a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkBalance(short balance) =>
+		Balance = (short)Math.Clamp((int)balance, 0, BalanceMax);
+
 	/// <summary>Charge held on the rear facing (<c>+0x224</c>).</summary>
 	public short Rear { get; private set; }
 

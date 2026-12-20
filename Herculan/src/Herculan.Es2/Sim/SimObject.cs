@@ -265,9 +265,11 @@ public abstract class SimObject : Engine.Render.ILightSubject {
 	public virtual short ShieldByHeading(short heading) => 0;
 
 	/// <summary>
-	/// <c>obj+0xa3</c> — whether this object is the machine the player is flying. The detection tick
-	/// treats it specially twice over: it is swept <b>last</b>, after every other friendly object, and
+	/// <c>obj+0xa3</c> — whether a human is flying this object. The detection tick treats it
+	/// specially twice over: it is swept <b>last</b>, after every other friendly object, and
 	/// a contact it makes for itself is not shared with its side. See <see cref="Detection.Tick"/>.
+	/// In co-op every human-flown squadmate is locally piloted; the mission player remains
+	/// <see cref="MechObject.IsPlayer"/>.
 	/// </summary>
 	public virtual bool LocallyPiloted => false;
 

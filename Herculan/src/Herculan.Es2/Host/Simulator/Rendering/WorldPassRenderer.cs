@@ -33,7 +33,7 @@ sealed class WorldPassRenderer : IDisposable {
 			WorldDrawItems world, TransientDrawItems transient) {
 		_scene = scene;
 		_debugOptions = debugOptions;
-		_pilotMech = scene.PlayerMech;
+		_pilotMech = scene.LocalPilot ?? scene.PlayerMech;
 		_world = world;
 		_transient = transient;
 		Sky = new SkyBackdrop(gl);

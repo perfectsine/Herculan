@@ -125,7 +125,7 @@ public sealed partial class MechObject {
 		// steep, which keeps a computer-piloted machine inside the zone.
 		bool tooSteep = normal is not { } face || System.Math.Abs(face.Z) < SteepNormalZ;
 
-		if (!IsPlayer) {
+		if (!LocallyPiloted) {
 			return tooSteep;
 		}
 
