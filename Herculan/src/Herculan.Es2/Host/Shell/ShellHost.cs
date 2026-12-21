@@ -411,11 +411,17 @@ public sealed class ShellHost : IDisposable {
 		SyncCoopCareer();
 		if (Herculan.Es2.Net.CoopRuntime.Session is { Role: Herculan.Es2.Net.CoopRole.Joiner } joiner
 				&& joiner.TakeHandoff() is { } handoff) {
-			string dataDirectory = ShellWorkingFiles.DataDirectory(_installRoot);
-			string script = Herculan.Es2.Net.CoopRuntime.WriteHandoff(dataDirectory, handoff);
-			_outcome.Launch = new ShellLaunch(script, dataDirectory);
-			_outcome.ExitCode = JoinMissionExitCode;
-			_window.CloseAfterFrame();
+			string working = Herculan.Es2.Net.CoopRuntime.JoinerWorkingDirectory();
+			if (!ShellWorkingFiles.TryWrite(() => {
+					_outcome.Launch = new ShellLaunch(
+						Herculan.Es2.Net.CoopRuntime.WriteHandoff(working, handoff),
+						ShellWorkingFiles.DataDirectory(_installRoot));
+				}, out string? failure)) {
+				Console.Error.WriteLine($"Co-op handoff write failed: {failure}");
+			} else {
+				_outcome.ExitCode = JoinMissionExitCode;
+				_window.CloseAfterFrame();
+			}
 		}
 
 		_window.UpdatePadPointer(delta);
@@ -605,7 +611,7 @@ public sealed class ShellHost : IDisposable {
 		}
 
 		if (session.TakeCareer() is { } career) {
-			_loop.AdoptRemoteCareer(_installRoot, career);
+			_loop.AdoptRemoteCareer(career);
 		}
 
 		if (session.TakeDebrief() is { } debrief) {

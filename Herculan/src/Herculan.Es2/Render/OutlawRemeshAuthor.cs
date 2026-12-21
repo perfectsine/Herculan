@@ -8,9 +8,10 @@ namespace Herculan.Es2.Render;
 
 /// <summary>
 /// Builds the OUTLAW remesh from a reference glTF: the retail <c>LIGHT</c> stamps stay on the
-/// faces, plates thicken and bevel, joint housings close the gaps, and each face is classed as
-/// armor, glass, metal or rubber. Node origins, camera and hardpoint markers stay where the
-/// reference put them. This mesh is HERCULAN's own art, not a retail asset.
+/// faces, plates thicken and bevel, joint housings close the gaps when the node origin sits on
+/// that mesh, and each face is classed as armor, glass, metal or rubber. Node origins, camera
+/// and hardpoint markers stay where the reference put them. This mesh is HERCULAN's own art,
+/// not a retail asset.
 /// </summary>
 public static class OutlawRemeshAuthor {
 	private const int Upscale = 4;
@@ -156,6 +157,16 @@ public static class OutlawRemeshAuthor {
 			var intact = group.FirstOrDefault(s => s.Vertices is { Length: > 0 } && (!s.Gate.IsGated || s.Gate.Frame == 0));
 			if (intact.Vertices is not { Length: > 0 }) {
 				intact = group.First();
+			}
+
+			var intactBody = group.Where(s => s.Vertices is { Length: > 0 } && (!s.Gate.IsGated || s.Gate.Frame == 0))
+				.ToArray();
+			if (intactBody.Length == 0) {
+				intactBody = [intact];
+			}
+
+			if (!HercRemeshContract.CollarOriginMeetsMesh(intactBody)) {
+				continue;
 			}
 
 			float radius = HousingRadius(intact);

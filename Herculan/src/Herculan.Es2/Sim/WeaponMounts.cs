@@ -70,7 +70,12 @@ public sealed class WeaponMounts {
 		}
 	}
 
-	/// <summary>Writes a joiner's weapon, chain and pod commands onto this machine. This is HERCULAN's own path.</summary>
+	/// <summary>
+	/// Writes a joiner's weapon, chain and pod commands onto this machine. Energy and ELF
+	/// <see cref="WeaponMount.ChargeTarget"/> values are the power level; ammunition
+	/// <see cref="WeaponMount.ChargeTarget"/> is remaining rounds and is left alone. This is
+	/// HERCULAN's own path.
+	/// </summary>
 	internal void ApplyNetworkPilotCommands(int selected, int group, bool autoTrack, bool singleFire,
 			IReadOnlyList<short> chargeTargets, IReadOnlyList<bool> linked, IReadOnlyList<bool> podButtons,
 			IReadOnlyList<bool> chain) {
@@ -83,7 +88,13 @@ public sealed class WeaponMounts {
 				continue;
 			}
 
-			mount.ChargeTarget = chargeTargets[i];
+			// ChargeTarget is remaining rounds on an ammunition mount and the power level on an
+			// energy or ELF one. Only the power level is a joiner command; ammo and missiles stay
+			// on the host snapshot.
+			if (mount.Kind is WeaponMountKind.Energy or WeaponMountKind.Elf) {
+				mount.ApplyNetworkPowerLevel(chargeTargets[i]);
+			}
+
 			if (i < linked.Count) {
 				mount.Linked = linked[i];
 			}

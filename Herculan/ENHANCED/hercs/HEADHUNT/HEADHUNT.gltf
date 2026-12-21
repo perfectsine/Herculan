@@ -1,7 +1,7 @@
 {
   "asset": {
     "version": "2.0",
-    "generator": "HERCULAN HercGltf"
+    "generator": "HercWorks HercGltf"
   },
   "scene": 0,
   "scenes": [
@@ -36,8 +36,7 @@
         26,
         27,
         28,
-        29,
-        85
+        29
       ],
       "extras": {
         "transformId": 1
@@ -56,7 +55,7 @@
         36,
         37,
         38,
-        86
+        85
       ],
       "translation": [
         -1.8,
@@ -80,7 +79,7 @@
         45,
         46,
         47,
-        87
+        86
       ],
       "translation": [
         1.8,
@@ -96,7 +95,7 @@
       "children": [
         48,
         49,
-        88
+        87
       ],
       "translation": [
         0,
@@ -111,8 +110,7 @@
       "name": "node_5",
       "children": [
         12,
-        50,
-        89
+        50
       ],
       "extras": {
         "transformId": 5
@@ -127,7 +125,7 @@
         54,
         55,
         56,
-        90
+        88
       ],
       "translation": [
         -0.48,
@@ -144,7 +142,7 @@
         57,
         58,
         59,
-        91
+        89
       ],
       "translation": [
         0,
@@ -164,7 +162,7 @@
         63,
         64,
         65,
-        92
+        90
       ],
       "translation": [
         0.48,
@@ -181,7 +179,7 @@
         66,
         67,
         68,
-        93
+        91
       ],
       "translation": [
         0,
@@ -200,7 +198,7 @@
         69,
         70,
         71,
-        94
+        92
       ],
       "translation": [
         -0.48,
@@ -219,7 +217,7 @@
         72,
         73,
         74,
-        95
+        93
       ],
       "translation": [
         0.48,
@@ -248,8 +246,7 @@
         81,
         82,
         83,
-        84,
-        96
+        84
       ],
       "translation": [
         0,
@@ -886,15 +883,8 @@
       }
     },
     {
-      "name": "t1_metal",
-      "mesh": 59,
-      "extras": {
-        "transformId": 1
-      }
-    },
-    {
       "name": "t2_s3_f0_metal",
-      "mesh": 60,
+      "mesh": 59,
       "extras": {
         "transformId": 2,
         "cellSequence": 3,
@@ -903,7 +893,7 @@
     },
     {
       "name": "t3_s4_f0_metal",
-      "mesh": 61,
+      "mesh": 60,
       "extras": {
         "transformId": 3,
         "cellSequence": 4,
@@ -912,21 +902,14 @@
     },
     {
       "name": "t4_metal",
-      "mesh": 62,
+      "mesh": 61,
       "extras": {
         "transformId": 4
       }
     },
     {
-      "name": "t5_metal",
-      "mesh": 63,
-      "extras": {
-        "transformId": 5
-      }
-    },
-    {
       "name": "t6_s6_f0_metal",
-      "mesh": 64,
+      "mesh": 62,
       "extras": {
         "transformId": 6,
         "cellSequence": 6,
@@ -935,7 +918,7 @@
     },
     {
       "name": "t7_s6_f0_metal",
-      "mesh": 65,
+      "mesh": 63,
       "extras": {
         "transformId": 7,
         "cellSequence": 6,
@@ -944,7 +927,7 @@
     },
     {
       "name": "t8_s5_f0_metal",
-      "mesh": 66,
+      "mesh": 64,
       "extras": {
         "transformId": 8,
         "cellSequence": 5,
@@ -953,7 +936,7 @@
     },
     {
       "name": "t9_s5_f0_metal",
-      "mesh": 67,
+      "mesh": 65,
       "extras": {
         "transformId": 9,
         "cellSequence": 5,
@@ -962,7 +945,7 @@
     },
     {
       "name": "t10_s1_f0_metal",
-      "mesh": 68,
+      "mesh": 66,
       "extras": {
         "transformId": 10,
         "cellSequence": 1,
@@ -971,19 +954,10 @@
     },
     {
       "name": "t11_s2_f0_metal",
-      "mesh": 69,
+      "mesh": 67,
       "extras": {
         "transformId": 11,
         "cellSequence": 2,
-        "cellFrame": 0
-      }
-    },
-    {
-      "name": "t12_s7_f0_metal",
-      "mesh": 70,
-      "extras": {
-        "transformId": 12,
-        "cellSequence": 7,
         "cellFrame": 0
       }
     }
@@ -1909,7 +1883,7 @@
       ]
     },
     {
-      "name": "t1_metal",
+      "name": "t2_s3_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1924,7 +1898,7 @@
       ]
     },
     {
-      "name": "t2_s3_f0_metal",
+      "name": "t3_s4_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1939,7 +1913,7 @@
       ]
     },
     {
-      "name": "t3_s4_f0_metal",
+      "name": "t4_metal",
       "primitives": [
         {
           "attributes": {
@@ -1954,7 +1928,7 @@
       ]
     },
     {
-      "name": "t4_metal",
+      "name": "t6_s6_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1969,7 +1943,7 @@
       ]
     },
     {
-      "name": "t5_metal",
+      "name": "t7_s6_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1984,7 +1958,7 @@
       ]
     },
     {
-      "name": "t6_s6_f0_metal",
+      "name": "t8_s5_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1999,7 +1973,7 @@
       ]
     },
     {
-      "name": "t7_s6_f0_metal",
+      "name": "t9_s5_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -2014,7 +1988,7 @@
       ]
     },
     {
-      "name": "t8_s5_f0_metal",
+      "name": "t10_s1_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -2029,7 +2003,7 @@
       ]
     },
     {
-      "name": "t9_s5_f0_metal",
+      "name": "t11_s2_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -2038,51 +2012,6 @@
             "COLOR_0": 304
           },
           "indices": 305,
-          "mode": 4,
-          "material": 2
-        }
-      ]
-    },
-    {
-      "name": "t10_s1_f0_metal",
-      "primitives": [
-        {
-          "attributes": {
-            "POSITION": 306,
-            "NORMAL": 307,
-            "COLOR_0": 308
-          },
-          "indices": 309,
-          "mode": 4,
-          "material": 2
-        }
-      ]
-    },
-    {
-      "name": "t11_s2_f0_metal",
-      "primitives": [
-        {
-          "attributes": {
-            "POSITION": 310,
-            "NORMAL": 311,
-            "COLOR_0": 312
-          },
-          "indices": 313,
-          "mode": 4,
-          "material": 2
-        }
-      ]
-    },
-    {
-      "name": "t12_s7_f0_metal",
-      "primitives": [
-        {
-          "attributes": {
-            "POSITION": 314,
-            "NORMAL": 315,
-            "COLOR_0": 316
-          },
-          "indices": 317,
           "mode": 4,
           "material": 2
         }
@@ -4605,108 +4534,6 @@
       "componentType": 5123,
       "count": 72,
       "type": "SCALAR"
-    },
-    {
-      "bufferView": 306,
-      "componentType": 5126,
-      "count": 72,
-      "type": "VEC3",
-      "min": [
-        -0.28,
-        -0.20160002,
-        -0.24248713
-      ],
-      "max": [
-        0.28,
-        0.20160002,
-        0.24248713
-      ]
-    },
-    {
-      "bufferView": 307,
-      "componentType": 5126,
-      "count": 72,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 308,
-      "componentType": 5126,
-      "count": 72,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 309,
-      "componentType": 5123,
-      "count": 72,
-      "type": "SCALAR"
-    },
-    {
-      "bufferView": 310,
-      "componentType": 5126,
-      "count": 72,
-      "type": "VEC3",
-      "min": [
-        -0.28,
-        -0.20160002,
-        -0.24248713
-      ],
-      "max": [
-        0.28,
-        0.20160002,
-        0.24248713
-      ]
-    },
-    {
-      "bufferView": 311,
-      "componentType": 5126,
-      "count": 72,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 312,
-      "componentType": 5126,
-      "count": 72,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 313,
-      "componentType": 5123,
-      "count": 72,
-      "type": "SCALAR"
-    },
-    {
-      "bufferView": 314,
-      "componentType": 5126,
-      "count": 72,
-      "type": "VEC3",
-      "min": [
-        -0.28,
-        -0.20160002,
-        -0.24248713
-      ],
-      "max": [
-        0.28,
-        0.20160002,
-        0.24248713
-      ]
-    },
-    {
-      "bufferView": 315,
-      "componentType": 5126,
-      "count": 72,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 316,
-      "componentType": 5126,
-      "count": 72,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 317,
-      "componentType": 5123,
-      "count": 72,
-      "type": "SCALAR"
     }
   ],
   "bufferViews": [
@@ -6545,84 +6372,12 @@
       "byteOffset": 464876,
       "byteLength": 144,
       "target": 34963
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 465020,
-      "byteLength": 864,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 465884,
-      "byteLength": 864,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 466748,
-      "byteLength": 864,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 467612,
-      "byteLength": 144,
-      "target": 34963
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 467756,
-      "byteLength": 864,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 468620,
-      "byteLength": 864,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 469484,
-      "byteLength": 864,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 470348,
-      "byteLength": 144,
-      "target": 34963
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 470492,
-      "byteLength": 864,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 471356,
-      "byteLength": 864,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 472220,
-      "byteLength": 864,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 473084,
-      "byteLength": 144,
-      "target": 34963
     }
   ],
   "buffers": [
     {
       "uri": "HEADHUNT.bin",
-      "byteLength": 473228
+      "byteLength": 465020
     }
   ],
   "materials": [

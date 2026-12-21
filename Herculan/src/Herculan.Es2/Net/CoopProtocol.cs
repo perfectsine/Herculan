@@ -102,7 +102,7 @@ public readonly record struct CoopHandoff(byte Slot, byte[] Script, byte[] Playe
 /// <param name="AutoTrack">Whether auto-track is on.</param>
 /// <param name="SingleFire">Whether the chain is holding a single-fire selection.</param>
 /// <param name="ShieldBalance">The shield balance slider.</param>
-/// <param name="ChargeTargets">Each mount's charge-bar target.</param>
+/// <param name="ChargeTargets">Each mount's charge-bar target. The host applies these only on energy and ELF mounts; ammunition mounts keep the host's remaining rounds.</param>
 /// <param name="Linked">Each mount's link-fire flag.</param>
 /// <param name="PodButtons">Each mount's ECM/turbo latch.</param>
 /// <param name="Chain">Fire-group membership, group-major.</param>

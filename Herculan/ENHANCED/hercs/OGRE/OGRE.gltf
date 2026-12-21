@@ -1,7 +1,7 @@
 {
   "asset": {
     "version": "2.0",
-    "generator": "HERCULAN HercGltf"
+    "generator": "HercWorks HercGltf"
   },
   "scene": 0,
   "scenes": [
@@ -34,8 +34,7 @@
         2,
         3,
         4,
-        29,
-        82
+        29
       ],
       "extras": {
         "transformId": 1
@@ -53,7 +52,7 @@
         35,
         36,
         37,
-        83
+        82
       ],
       "translation": [
         -3.24,
@@ -76,7 +75,7 @@
         43,
         44,
         45,
-        84
+        83
       ],
       "translation": [
         3.24,
@@ -101,7 +100,7 @@
       "children": [
         46,
         47,
-        85
+        84
       ],
       "translation": [
         0.53999996,
@@ -118,7 +117,7 @@
         48,
         49,
         50,
-        86
+        85
       ],
       "translation": [
         0.53999996,
@@ -134,7 +133,7 @@
       "children": [
         51,
         52,
-        87
+        86
       ],
       "translation": [
         -0.53999996,
@@ -151,7 +150,7 @@
         53,
         54,
         55,
-        88
+        87
       ],
       "translation": [
         -0.53999996,
@@ -171,7 +170,7 @@
         57,
         58,
         59,
-        89
+        88
       ],
       "translation": [
         0.17999999,
@@ -191,7 +190,7 @@
         61,
         62,
         63,
-        90
+        89
       ],
       "translation": [
         -0.17999999,
@@ -231,7 +230,7 @@
         79,
         80,
         81,
-        91
+        90
       ],
       "translation": [
         0,
@@ -862,15 +861,8 @@
       }
     },
     {
-      "name": "t1_metal",
-      "mesh": 53,
-      "extras": {
-        "transformId": 1
-      }
-    },
-    {
       "name": "t2_s3_f0_metal",
-      "mesh": 54,
+      "mesh": 53,
       "extras": {
         "transformId": 2,
         "cellSequence": 3,
@@ -879,7 +871,7 @@
     },
     {
       "name": "t3_s4_f0_metal",
-      "mesh": 55,
+      "mesh": 54,
       "extras": {
         "transformId": 3,
         "cellSequence": 4,
@@ -888,7 +880,7 @@
     },
     {
       "name": "t5_s6_f0_metal",
-      "mesh": 56,
+      "mesh": 55,
       "extras": {
         "transformId": 5,
         "cellSequence": 6,
@@ -897,7 +889,7 @@
     },
     {
       "name": "t6_s6_f0_metal",
-      "mesh": 57,
+      "mesh": 56,
       "extras": {
         "transformId": 6,
         "cellSequence": 6,
@@ -906,7 +898,7 @@
     },
     {
       "name": "t7_s5_f0_metal",
-      "mesh": 58,
+      "mesh": 57,
       "extras": {
         "transformId": 7,
         "cellSequence": 5,
@@ -915,7 +907,7 @@
     },
     {
       "name": "t8_s5_f0_metal",
-      "mesh": 59,
+      "mesh": 58,
       "extras": {
         "transformId": 8,
         "cellSequence": 5,
@@ -924,7 +916,7 @@
     },
     {
       "name": "t9_s1_f0_metal",
-      "mesh": 60,
+      "mesh": 59,
       "extras": {
         "transformId": 9,
         "cellSequence": 1,
@@ -933,7 +925,7 @@
     },
     {
       "name": "t10_s2_f0_metal",
-      "mesh": 61,
+      "mesh": 60,
       "extras": {
         "transformId": 10,
         "cellSequence": 2,
@@ -942,7 +934,7 @@
     },
     {
       "name": "t11_s7_f0_metal",
-      "mesh": 62,
+      "mesh": 61,
       "extras": {
         "transformId": 11,
         "cellSequence": 7,
@@ -1771,7 +1763,7 @@
       ]
     },
     {
-      "name": "t1_metal",
+      "name": "t2_s3_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1786,7 +1778,7 @@
       ]
     },
     {
-      "name": "t2_s3_f0_metal",
+      "name": "t3_s4_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1801,7 +1793,7 @@
       ]
     },
     {
-      "name": "t3_s4_f0_metal",
+      "name": "t5_s6_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1816,7 +1808,7 @@
       ]
     },
     {
-      "name": "t5_s6_f0_metal",
+      "name": "t6_s6_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1831,7 +1823,7 @@
       ]
     },
     {
-      "name": "t6_s6_f0_metal",
+      "name": "t7_s5_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1846,7 +1838,7 @@
       ]
     },
     {
-      "name": "t7_s5_f0_metal",
+      "name": "t8_s5_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1861,7 +1853,7 @@
       ]
     },
     {
-      "name": "t8_s5_f0_metal",
+      "name": "t9_s1_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1876,7 +1868,7 @@
       ]
     },
     {
-      "name": "t9_s1_f0_metal",
+      "name": "t10_s2_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1891,7 +1883,7 @@
       ]
     },
     {
-      "name": "t10_s2_f0_metal",
+      "name": "t11_s7_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1900,21 +1892,6 @@
             "COLOR_0": 270
           },
           "indices": 271,
-          "mode": 4,
-          "material": 2
-        }
-      ]
-    },
-    {
-      "name": "t11_s7_f0_metal",
-      "primitives": [
-        {
-          "attributes": {
-            "POSITION": 272,
-            "NORMAL": 273,
-            "COLOR_0": 274
-          },
-          "indices": 275,
           "mode": 4,
           "material": 2
         }
@@ -3942,14 +3919,14 @@
       "count": 144,
       "type": "VEC3",
       "min": [
-        -0.28,
-        -0.23519999,
-        -0.28
+        -0.27720174,
+        -0.23284945,
+        -0.27720174
       ],
       "max": [
-        0.28,
-        0.23519999,
-        0.28
+        0.27720174,
+        0.23284945,
+        0.27720174
       ]
     },
     {
@@ -3976,14 +3953,14 @@
       "count": 144,
       "type": "VEC3",
       "min": [
-        -0.27720174,
-        -0.23284945,
-        -0.27720174
+        -0.28,
+        -0.23519999,
+        -0.28
       ],
       "max": [
-        0.27720174,
-        0.23284945,
-        0.27720174
+        0.28,
+        0.23519999,
+        0.28
       ]
     },
     {
@@ -4010,14 +3987,14 @@
       "count": 144,
       "type": "VEC3",
       "min": [
-        -0.28,
-        -0.23519999,
-        -0.28
+        -0.27720174,
+        -0.23284945,
+        -0.27720174
       ],
       "max": [
-        0.28,
-        0.23519999,
-        0.28
+        0.27720174,
+        0.23284945,
+        0.27720174
       ]
     },
     {
@@ -4044,14 +4021,14 @@
       "count": 144,
       "type": "VEC3",
       "min": [
-        -0.27720174,
-        -0.23284945,
-        -0.27720174
+        -0.28,
+        -0.23519999,
+        -0.28
       ],
       "max": [
-        0.27720174,
-        0.23284945,
-        0.27720174
+        0.28,
+        0.23519999,
+        0.28
       ]
     },
     {
@@ -4170,40 +4147,6 @@
     },
     {
       "bufferView": 271,
-      "componentType": 5123,
-      "count": 144,
-      "type": "SCALAR"
-    },
-    {
-      "bufferView": 272,
-      "componentType": 5126,
-      "count": 144,
-      "type": "VEC3",
-      "min": [
-        -0.28,
-        -0.23519999,
-        -0.28
-      ],
-      "max": [
-        0.28,
-        0.23519999,
-        0.28
-      ]
-    },
-    {
-      "bufferView": 273,
-      "componentType": 5126,
-      "count": 144,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 274,
-      "componentType": 5126,
-      "count": 144,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 275,
       "componentType": 5123,
       "count": 144,
       "type": "SCALAR"
@@ -5841,36 +5784,12 @@
       "byteOffset": 521228,
       "byteLength": 288,
       "target": 34963
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 521516,
-      "byteLength": 1728,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 523244,
-      "byteLength": 1728,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 524972,
-      "byteLength": 1728,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 526700,
-      "byteLength": 288,
-      "target": 34963
     }
   ],
   "buffers": [
     {
       "uri": "OGRE.bin",
-      "byteLength": 526988
+      "byteLength": 521516
     }
   ],
   "materials": [

@@ -305,10 +305,13 @@ sealed class MissionTabScreens {
 
 		if (CoopRuntime.IsHost) {
 			ShellTrainingLaunch.FieldCoopSquad(_game.Hangar, CoopRuntime.NeededSquadSize);
-			CoopRuntime.BroadcastCareer(_game);
 		}
 
 		if (ShellMissionLaunch.Check(_game.Hangar) is { } refusal) {
+			if (CoopRuntime.IsHost) {
+				CoopRuntime.BroadcastCareer(_game);
+			}
+
 			_dialogs.LaunchRefusal.Open(refusal);
 			Console.WriteLine($"Rock & Roll refused: {refusal}.");
 			_repaint();
@@ -320,6 +323,10 @@ sealed class MissionTabScreens {
 		string? scriptPath = _game.LoadedGame == null ? null
 			: ShellMissionLaunch.WriteHandoff(dataDirectory, _game.WorkingFiles, _game.LoadedGame, _game.Hangar, out failure);
 		if (scriptPath == null) {
+			if (CoopRuntime.IsHost) {
+				CoopRuntime.BroadcastCareer(_game);
+			}
+
 			Console.WriteLine($"Rock & Roll: {failure}");
 			_game.ReportFailure(ShellFailure.MissionLoad, failure ?? string.Empty);
 			return;
@@ -327,6 +334,12 @@ sealed class MissionTabScreens {
 
 		// The export rewrote data\player.mec, which the loop exit's autosave copies out with the other two.
 		_game.WorkingFiles = ShellWorkingFiles.In(dataDirectory);
+		if (CoopRuntime.IsHost) {
+			// After the handoff, so a joiner adopting this career writes the same player.mec the
+			// host just exported.
+			CoopRuntime.BroadcastCareer(_game);
+		}
+
 		_outcome.Launch = new ShellLaunch(scriptPath, dataDirectory);
 		Console.WriteLine($"Rock & Roll — handoff written to {dataDirectory}; launching the mission.");
 		_window.Close();

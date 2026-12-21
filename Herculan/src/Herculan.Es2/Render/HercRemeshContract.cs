@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 using HercWorks.Help.Html;
 using Herculan.Engine.Render;
@@ -6,8 +7,9 @@ namespace Herculan.Es2.Render;
 
 /// <summary>
 /// Checks a remesh glTF against the retail reference it was authored from: the same posed nodes
-/// and damage cells, the same camera and hardpoint markers, a readable albedo, and no leftover
-/// fallback-grey armor. This is HERCULAN's own path, not a retail feature.
+/// and damage cells, the same camera and hardpoint markers, a readable albedo, no leftover
+/// fallback-grey armor, and no joint collar whose node origin sits off that node's mesh. This
+/// is HERCULAN's own path, not a retail feature.
 /// </summary>
 public static class HercRemeshContract {
 	/// <summary>
@@ -63,7 +65,74 @@ public static class HercRemeshContract {
 			failures.Add($"The remesh height {remeshMax.Y:0.###} is outside the reference band.");
 		}
 
+		foreach (var group in remesh.Segments.GroupBy(segment => segment.TransformId)) {
+			var collars = group.Where(IsJointCollar).ToArray();
+			if (collars.Length == 0) {
+				continue;
+			}
+
+			var body = group.Where(segment => !IsJointCollar(segment)
+					&& segment.TriangleVertexCount >= 3
+					&& (!segment.Gate.IsGated || segment.Gate.Frame == 0))
+				.ToArray();
+			if (body.Length > 0 && !CollarOriginMeetsMesh(body)) {
+				failures.Add($"Node {group.Key} carries a joint collar whose origin sits off that node's mesh.");
+			}
+		}
+
 		return failures;
+	}
+
+	/// <summary>
+	/// How far a node origin may sit outside that node's intact mesh and still take a collar.
+	/// A limb pivot can lie a few centimetres past the armor; a pelvis or torso origin stored
+	/// at the shape root sits metres away, and a collar there floats in empty space.
+	/// </summary>
+	public const float CollarOriginSlack = 0.5f;
+
+	/// <summary>
+	/// True when the local origin of <paramref name="intactBody"/> lies inside that mesh, or
+	/// within <see cref="CollarOriginSlack"/> of it.
+	/// </summary>
+	/// <param name="intactBody">The intact segments of one node, in that node's own space.</param>
+	public static bool CollarOriginMeetsMesh(IReadOnlyList<MeshSegment> intactBody) {
+		var min = new Vector3(float.MaxValue);
+		var max = new Vector3(float.MinValue);
+		bool any = false;
+		foreach (var segment in intactBody) {
+			int count = Math.Min(segment.TriangleVertexCount, segment.Vertices.Length);
+			for (int i = 0; i < count; i++) {
+				min = Vector3.Min(min, segment.Vertices[i].Position);
+				max = Vector3.Max(max, segment.Vertices[i].Position);
+				any = true;
+			}
+		}
+
+		if (!any) {
+			return false;
+		}
+
+		float dx = min.X > 0f ? min.X : max.X < 0f ? -max.X : 0f;
+		float dy = min.Y > 0f ? min.Y : max.Y < 0f ? -max.Y : 0f;
+		float dz = min.Z > 0f ? min.Z : max.Z < 0f ? -max.Z : 0f;
+		return MathF.Sqrt(dx * dx + dy * dy + dz * dz) <= CollarOriginSlack;
+	}
+
+	private static bool IsJointCollar(MeshSegment segment) {
+		if (segment.TriangleVertexCount < 36) {
+			return false;
+		}
+
+		int count = Math.Min(segment.TriangleVertexCount, segment.Vertices.Length);
+		for (int i = 0; i < count; i++) {
+			var vertex = segment.Vertices[i];
+			if (vertex.ShadeRamp != HercGltf.MaterialMetal || vertex.Textured > 0.5f
+					|| vertex.Position.Length() > 0.45f) {
+				return false;
+			}
+		}
+
+		return count > 0;
 	}
 
 	private static HashSet<(int TransformId, short Sequence, short Frame)> Keys(MeshSegment[] segments) =>

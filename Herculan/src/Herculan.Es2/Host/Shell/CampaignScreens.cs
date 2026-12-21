@@ -125,12 +125,11 @@ sealed class CampaignScreens {
 	/// <summary>
 	/// Adopts a career the host sent and puts the campaign frame up. This is HERCULAN's own path.
 	/// </summary>
-	/// <param name="installRoot">The joiner's install.</param>
 	/// <param name="state">The career the host sent.</param>
 	/// <returns>Whether a game was adopted.</returns>
-	public bool AdoptRemoteCareer(string installRoot, CoopCareerState state) {
+	public bool AdoptRemoteCareer(CoopCareerState state) {
 		bool first = !_game.InProgress;
-		if (CoopCareer.Apply(installRoot, _game, state) is not { } adopted) {
+		if (CoopCareer.Apply(CoopRuntime.JoinerWorkingDirectory(), _game, state) is not { } adopted) {
 			return false;
 		}
 

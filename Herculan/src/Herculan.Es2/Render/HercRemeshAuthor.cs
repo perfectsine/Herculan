@@ -9,8 +9,8 @@ namespace Herculan.Es2.Render;
 /// <summary>
 /// Builds one chassis remesh from that chassis' reference glTF. Each machine keeps its own
 /// silhouette, stamps and node origins; plates gain a panel inset, joints gain a collar sized
-/// from that node's mesh, and faces are classed as armor, glass, metal or rubber. This mesh is
-/// HERCULAN's own art, not a retail asset.
+/// from that node's mesh when the node origin sits on that mesh, and faces are classed as armor,
+/// glass, metal or rubber. This mesh is HERCULAN's own art, not a retail asset.
 /// </summary>
 public static class HercRemeshAuthor {
 	private const int Upscale = 4;
@@ -189,6 +189,16 @@ public static class HercRemeshAuthor {
 			var intact = group.FirstOrDefault(s => s.Vertices is { Length: > 0 } && (!s.Gate.IsGated || s.Gate.Frame == 0));
 			if (intact.Vertices is not { Length: > 0 }) {
 				intact = group.First();
+			}
+
+			var intactBody = group.Where(s => s.Vertices is { Length: > 0 } && (!s.Gate.IsGated || s.Gate.Frame == 0))
+				.ToArray();
+			if (intactBody.Length == 0) {
+				intactBody = [intact];
+			}
+
+			if (!HercRemeshContract.CollarOriginMeetsMesh(intactBody)) {
+				continue;
 			}
 
 			float radius = CollarRadius(intact, style.CollarScale);

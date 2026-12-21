@@ -118,7 +118,11 @@ public sealed partial class WeaponMount {
 	/// </summary>
 	public int ModelShapeIndex { get; private set; }
 
-	/// <summary>Writes ammo, charge, flash, damage, refire and cockpit flags from a co-op snapshot. This is HERCULAN's own path.</summary>
+	/// <summary>
+	/// Writes ammo, charge, flash, damage, refire and cockpit flags from a co-op snapshot.
+	/// An ammunition mount with no rounds left, or one that is destroyed, drops out of the
+	/// selection cycle. This is HERCULAN's own path.
+	/// </summary>
 	internal void ApplyNetworkMount(WorldMountState state) {
 		ChargeTarget = state.ChargeTarget;
 		Charge = state.Charge;
@@ -128,6 +132,36 @@ public sealed partial class WeaponMount {
 		Linked = state.Linked;
 		PodButton = state.PodButton;
 		_refireTimer = state.RefireTimer;
+		if (Kind == WeaponMountKind.Ammunition) {
+			Selectable = !Disabled && ChargeTarget != 0;
+		}
+
+		SyncChargeBarFromTarget();
+	}
+
+	/// <summary>
+	/// Writes an energy or ELF power level from a joiner command and moves the charge-bar slider
+	/// with it, so the next gauge push does not read the old slider back over the new target.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	internal void ApplyNetworkPowerLevel(short target) {
+		if (!IsEnergyClass) {
+			return;
+		}
+
+		ChargeTarget = target;
+		_powerToGauge = true;
+		_powerToGaugeThisTick = true;
+		SyncChargeBarFromTarget();
+	}
+
+	private void SyncChargeBarFromTarget() {
+		if (_chargeBarPosition == null) {
+			return;
+		}
+
+		_chargeBarPosition = Math.Clamp(((int)ChargeTarget << 10) / EnergyChargeScale,
+			0, ChargeBarRange);
 	}
 
 	/// <summary>

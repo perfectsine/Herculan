@@ -456,6 +456,157 @@ public sealed class CoopJoinerCockpitTests : IDisposable {
 	}
 
 	[Fact]
+	public void JoinerFireKeepsSpentAmmoMissilesAndEnergy() {
+		if (Load() is not { } loaded) {
+			return;
+		}
+
+		var (install, hostScene, _, hostMate, scriptPath) = loaded;
+		var joinerScene = MissionScene.Load(GameInstall.MountSimulator(install), scriptPath);
+		var joinerMate = CoopRuntime.SquadMachine(joinerScene, 1);
+		Assert.NotNull(joinerMate);
+
+		var hostSession = new CoopSession(CoopRole.Host, install, "test");
+		hostSession.OccupySlotForTest(1);
+		var joinerSession = new CoopSession(CoopRole.Joiner, install, "test") { AssignedSlot = 1 };
+		CoopRuntime.Session = hostSession;
+		CoopRuntime.BindMission(hostScene);
+		CoopRuntime.Session = joinerSession;
+		CoopRuntime.BindMission(joinerScene);
+
+		var ammoMounts = hostMate.Weapons.Mounts
+			.Where(mount => mount.Kind == WeaponMountKind.Ammunition && mount.ChargeTarget > 0)
+			.ToList();
+		Assert.NotEmpty(ammoMounts);
+
+		var startRounds = ammoMounts.ToDictionary(mount => mount.MountIndex, mount => mount.ChargeTarget);
+		short startEnergy = hostMate.EnergyPool;
+		var startCapacitors = hostMate.Weapons.Mounts
+			.Where(mount => mount.Kind is WeaponMountKind.Energy or WeaponMountKind.Elf)
+			.ToDictionary(mount => mount.MountIndex, mount => mount.Charge);
+
+		foreach (var ammo in ammoMounts) {
+			Assert.True(hostMate.Weapons.Select(ammo.MountIndex));
+			Assert.True(joinerMate!.Weapons.Select(ammo.MountIndex));
+			short before = hostMate.Weapons.Slots[ammo.MountIndex]!.ChargeTarget;
+			for (int i = 0; i < 40; i++) {
+				StepJoinerHost(hostSession, joinerSession, hostScene, joinerScene, joinerMate, fire: true);
+			}
+
+			short after = hostMate.Weapons.Slots[ammo.MountIndex]!.ChargeTarget;
+			Assert.True(after < before,
+				$"{ammo.Name} still holds {after} rounds after the joiner fired it.");
+			Assert.Equal(after, joinerMate.Weapons.Slots[ammo.MountIndex]!.ChargeTarget);
+			Assert.Equal(hostMate.Weapons.Slots[ammo.MountIndex]!.Rounds,
+				joinerMate.Weapons.Slots[ammo.MountIndex]!.Rounds);
+		}
+
+		foreach (var ammo in ammoMounts) {
+			Assert.True(hostMate.Weapons.Slots[ammo.MountIndex]!.ChargeTarget < startRounds[ammo.MountIndex],
+				$"{ammo.Name} rounds reset after later shots.");
+		}
+
+		var energy = joinerMate!.Weapons.Mounts
+			.FirstOrDefault(mount => mount.Kind is WeaponMountKind.Energy or WeaponMountKind.Elf);
+		if (energy != null) {
+			Assert.True(joinerMate.Weapons.Select(energy.MountIndex));
+			short beforePower = energy.ChargeTarget;
+			energy.AdjustPower(raise: false);
+			short lowered = energy.ChargeTarget;
+			Assert.True(lowered < beforePower);
+			for (int i = 0; i < 20; i++) {
+				StepJoinerHost(hostSession, joinerSession, hostScene, joinerScene, joinerMate, fire: true);
+			}
+
+			short hostPower = hostMate.Weapons.Slots[energy.MountIndex]!.ChargeTarget;
+			short joinerPower = joinerMate.Weapons.Slots[energy.MountIndex]!.ChargeTarget;
+			Assert.True(hostPower < beforePower, "The joiner's lowered energy power never reached the host.");
+			Assert.InRange(hostPower, lowered - 2, lowered);
+			Assert.InRange(joinerPower, lowered - 2, lowered);
+			Assert.Equal(hostMate.Weapons.Slots[energy.MountIndex]!.Charge,
+				joinerMate.Weapons.Slots[energy.MountIndex]!.Charge);
+			Assert.True(hostMate.Weapons.Slots[energy.MountIndex]!.Charge < startCapacitors[energy.MountIndex]
+				|| hostMate.EnergyPool < startEnergy,
+				"Firing the energy weapon never spent capacitor or pool energy.");
+		}
+
+		hostMate.DrainEnergyPoolForTest();
+		CoopRuntime.Session = hostSession;
+		CoopRuntime.HostTick(hostScene.World, hostScene);
+		joinerSession.SetSnapshotForTest(WorldSnapshot.Write(hostScene.World));
+		CoopRuntime.Session = joinerSession;
+		CoopRuntime.JoinerPresent(joinerScene.World, joinerScene, joinerMate, 1f);
+
+		Assert.Equal(hostMate.EnergyPool, joinerMate.EnergyPool);
+		Assert.Equal(hostMate.Shields.Front, joinerMate.Shields.Front);
+		Assert.Equal(hostMate.Shields.Rear, joinerMate.Shields.Rear);
+		foreach (var mount in hostMate.Weapons.Mounts) {
+			var joinerMount = joinerMate.Weapons.Slots[mount.MountIndex];
+			Assert.NotNull(joinerMount);
+			Assert.Equal(mount.ChargeTarget, joinerMount!.ChargeTarget);
+			Assert.Equal(mount.Charge, joinerMount.Charge);
+			Assert.Equal(mount.Selectable, joinerMount.Selectable);
+		}
+	}
+
+	[Fact]
+	public void TwoJoinersKeepSpentAmmoMissilesAndEnergy() {
+		short previousDelta = SimClock.TickDelta;
+		SimClock.TickDelta = SimClock.VanillaTickDelta;
+		try {
+			TwoJoinersKeepSpentAmmoMissilesAndEnergyCore();
+		} finally {
+			SimClock.TickDelta = previousDelta;
+		}
+	}
+
+	private void TwoJoinersKeepSpentAmmoMissilesAndEnergyCore() {
+		if (Load(minimumSquad: 3) is not { } loaded) {
+			return;
+		}
+
+		var (install, hostScene, _, _, scriptPath) = loaded;
+		var hostMate1 = CoopRuntime.SquadMachine(hostScene, 1);
+		var hostMate2 = CoopRuntime.SquadMachine(hostScene, 2);
+		Assert.NotNull(hostMate1);
+		Assert.NotNull(hostMate2);
+
+		var joiner1Scene = MissionScene.Load(GameInstall.MountSimulator(install), scriptPath);
+		var joiner2Scene = MissionScene.Load(GameInstall.MountSimulator(install), scriptPath);
+		var joiner1Mate = CoopRuntime.SquadMachine(joiner1Scene, 1);
+		var joiner2Mate = CoopRuntime.SquadMachine(joiner2Scene, 2);
+		Assert.NotNull(joiner1Mate);
+		Assert.NotNull(joiner2Mate);
+
+		var hostSession = new CoopSession(CoopRole.Host, install, "test");
+		hostSession.OccupySlotForTest(1);
+		hostSession.OccupySlotForTest(2);
+		var joiner1Session = new CoopSession(CoopRole.Joiner, install, "test") { AssignedSlot = 1 };
+		var joiner2Session = new CoopSession(CoopRole.Joiner, install, "test") { AssignedSlot = 2 };
+		CoopRuntime.Session = hostSession;
+		CoopRuntime.BindMission(hostScene);
+		CoopRuntime.Session = joiner1Session;
+		CoopRuntime.BindMission(joiner1Scene);
+		CoopRuntime.Session = joiner2Session;
+		CoopRuntime.BindMission(joiner2Scene);
+		Assert.True(hostMate1!.HumanPiloted);
+		Assert.True(hostMate2!.HumanPiloted);
+
+		FireJoinerAmmo(hostSession, joiner1Session, joiner2Session, hostScene, joiner1Scene, joiner2Scene,
+			hostMate1, joiner1Mate!, hostMate2, slot: 1);
+		FireJoinerAmmo(hostSession, joiner1Session, joiner2Session, hostScene, joiner1Scene, joiner2Scene,
+			hostMate2, joiner2Mate!, hostMate1, slot: 2);
+		FireJoinerEnergy(hostSession, joiner1Session, joiner2Session, hostScene, joiner1Scene, joiner2Scene,
+			hostMate1, joiner1Mate, slot: 1);
+		FireJoinerEnergy(hostSession, joiner1Session, joiner2Session, hostScene, joiner1Scene, joiner2Scene,
+			hostMate2, joiner2Mate, slot: 2);
+		CheckJoinerSnapshot(hostSession, joiner1Session, joiner2Session, hostScene, joiner1Scene, joiner2Scene,
+			hostMate1, joiner1Mate);
+		CheckJoinerSnapshot(hostSession, joiner1Session, joiner2Session, hostScene, joiner1Scene, joiner2Scene,
+			hostMate2, joiner2Mate);
+	}
+
+	[Fact]
 	public void HumanSquadmateTorsoTurnsAndSnapshotKeepsTheGunPose() {
 		if (Load() is not { } loaded) {
 			return;
@@ -499,7 +650,183 @@ public sealed class CoopJoinerCockpitTests : IDisposable {
 		Assert.Equal(hostFrame.Z, copyHostFrame.Z);
 	}
 
-	private (string Install, MissionScene Scene, MechObject Host, MechObject Mate, string ScriptPath)? Load() {
+	private static void FireJoinerAmmo(CoopSession hostSession, CoopSession joiner1Session,
+			CoopSession joiner2Session, MissionScene hostScene, MissionScene joiner1Scene,
+			MissionScene joiner2Scene, MechObject hostMate, MechObject joinerMate, MechObject otherHostMate,
+			byte slot) {
+		var ammoMounts = hostMate.Weapons.Mounts
+			.Where(mount => mount.Kind == WeaponMountKind.Ammunition && mount.ChargeTarget > 0)
+			.ToList();
+		Assert.NotEmpty(ammoMounts);
+
+		var startRounds = ammoMounts.ToDictionary(mount => mount.MountIndex, mount => mount.ChargeTarget);
+		var otherStart = otherHostMate.Weapons.Mounts
+			.Where(mount => mount.Kind == WeaponMountKind.Ammunition)
+			.ToDictionary(mount => mount.MountIndex, mount => mount.ChargeTarget);
+
+		foreach (var ammo in ammoMounts) {
+			Assert.True(hostMate.Weapons.Select(ammo.MountIndex));
+			Assert.True(joinerMate.Weapons.Select(ammo.MountIndex));
+			short before = hostMate.Weapons.Slots[ammo.MountIndex]!.ChargeTarget;
+			for (int i = 0; i < 40; i++) {
+				Assert.True(joinerMate.Weapons.Select(ammo.MountIndex));
+				StepTwoJoiners(hostSession, joiner1Session, joiner2Session, hostScene, joiner1Scene,
+					joiner2Scene, fireSlot: slot);
+			}
+
+			short after = hostMate.Weapons.Slots[ammo.MountIndex]!.ChargeTarget;
+			Assert.True(after < before,
+				$"{hostMate.Name} {ammo.Name} still holds {after} rounds after joiner slot {slot} fired it.");
+			Assert.Equal(after, joinerMate.Weapons.Slots[ammo.MountIndex]!.ChargeTarget);
+			Assert.Equal(hostMate.Weapons.Slots[ammo.MountIndex]!.Rounds,
+				joinerMate.Weapons.Slots[ammo.MountIndex]!.Rounds);
+		}
+
+		foreach (var ammo in ammoMounts) {
+			Assert.True(hostMate.Weapons.Slots[ammo.MountIndex]!.ChargeTarget < startRounds[ammo.MountIndex],
+				$"{hostMate.Name} {ammo.Name} rounds reset after later shots.");
+		}
+
+		foreach (var (index, rounds) in otherStart) {
+			Assert.Equal(rounds, otherHostMate.Weapons.Slots[index]!.ChargeTarget);
+		}
+	}
+
+	private static void FireJoinerEnergy(CoopSession hostSession, CoopSession joiner1Session,
+			CoopSession joiner2Session, MissionScene hostScene, MissionScene joiner1Scene,
+			MissionScene joiner2Scene, MechObject hostMate, MechObject joinerMate, byte slot) {
+		var energy = joinerMate.Weapons.Mounts
+			.FirstOrDefault(mount => mount.Kind is WeaponMountKind.Energy or WeaponMountKind.Elf);
+		if (energy == null) {
+			return;
+		}
+
+		short startEnergy = hostMate.EnergyPool;
+		int startCharge = hostMate.Weapons.Slots[energy.MountIndex]!.Charge;
+		Assert.True(joinerMate.Weapons.Select(energy.MountIndex));
+		bool spent = false;
+		for (int i = 0; i < 200; i++) {
+			Assert.True(joinerMate.Weapons.Select(energy.MountIndex));
+			StepTwoJoiners(hostSession, joiner1Session, joiner2Session, hostScene, joiner1Scene,
+				joiner2Scene, fireSlot: slot);
+			if (hostMate.Weapons.Slots[energy.MountIndex]!.Charge < startCharge
+					|| hostMate.EnergyPool < startEnergy) {
+				spent = true;
+				break;
+			}
+		}
+
+		Assert.True(spent,
+			$"Joiner slot {slot} {hostMate.Name} {energy.Name} never spent capacitor or pool energy.");
+		Assert.Equal(hostMate.Weapons.Slots[energy.MountIndex]!.Charge,
+			joinerMate.Weapons.Slots[energy.MountIndex]!.Charge);
+
+		short beforePower = joinerMate.Weapons.Slots[energy.MountIndex]!.ChargeTarget;
+		joinerMate.Weapons.Slots[energy.MountIndex]!.AdjustPower(raise: false);
+		short lowered = joinerMate.Weapons.Slots[energy.MountIndex]!.ChargeTarget;
+		Assert.True(lowered < beforePower);
+		for (int i = 0; i < 20; i++) {
+			Assert.True(joinerMate.Weapons.Select(energy.MountIndex));
+			StepTwoJoiners(hostSession, joiner1Session, joiner2Session, hostScene, joiner1Scene,
+				joiner2Scene, fireSlot: slot);
+		}
+
+		short hostPower = hostMate.Weapons.Slots[energy.MountIndex]!.ChargeTarget;
+		short joinerPower = joinerMate.Weapons.Slots[energy.MountIndex]!.ChargeTarget;
+		Assert.True(hostPower < beforePower,
+			$"Joiner slot {slot}'s lowered energy power never reached the host.");
+		Assert.InRange(hostPower, lowered - 2, lowered);
+		Assert.InRange(joinerPower, lowered - 2, lowered);
+		Assert.Equal(hostMate.Weapons.Slots[energy.MountIndex]!.Charge,
+			joinerMate.Weapons.Slots[energy.MountIndex]!.Charge);
+	}
+
+	private static void CheckJoinerSnapshot(CoopSession hostSession, CoopSession joiner1Session,
+			CoopSession joiner2Session, MissionScene hostScene, MissionScene joiner1Scene,
+			MissionScene joiner2Scene, MechObject hostMate, MechObject joinerMate) {
+		hostMate.DrainEnergyPoolForTest();
+		CoopRuntime.Session = hostSession;
+		CoopRuntime.HostTick(hostScene.World, hostScene);
+		byte[] snapshot = WorldSnapshot.Write(hostScene.World);
+		joiner1Session.SetSnapshotForTest(snapshot);
+		joiner2Session.SetSnapshotForTest(snapshot);
+		PresentJoiner(joiner1Session, joiner1Scene, 1);
+		PresentJoiner(joiner2Session, joiner2Scene, 2);
+
+		Assert.Equal(hostMate.EnergyPool, joinerMate.EnergyPool);
+		Assert.Equal(hostMate.Shields.Front, joinerMate.Shields.Front);
+		Assert.Equal(hostMate.Shields.Rear, joinerMate.Shields.Rear);
+		foreach (var mount in hostMate.Weapons.Mounts) {
+			var joinerMount = joinerMate.Weapons.Slots[mount.MountIndex];
+			Assert.NotNull(joinerMount);
+			Assert.Equal(mount.ChargeTarget, joinerMount!.ChargeTarget);
+			Assert.Equal(mount.Charge, joinerMount.Charge);
+			Assert.Equal(mount.Selectable, joinerMount.Selectable);
+		}
+	}
+
+	private static void StepJoinerHost(CoopSession hostSession, CoopSession joinerSession,
+			MissionScene hostScene, MissionScene joinerScene, MechObject joinerMate, bool fire) {
+		CoopRuntime.Session = joinerSession;
+		joinerMate.Controls = new MechControls(0, 0, Fire: fire);
+		joinerMate.Weapons.PerFrameUpdate();
+		hostSession.LatestInputs[1] = new CoopInput((int)hostScene.World.TickCount,
+			joinerMate.Controls, joinerMate.Target?.ListIndex ?? -1, default, false,
+			CaptureCockpit(joinerMate));
+
+		CoopRuntime.Session = hostSession;
+		CoopRuntime.ApplyJoinerInputs(hostScene.World, hostScene);
+		hostScene.World.Tick();
+		CoopRuntime.HostTick(hostScene.World, hostScene);
+
+		CoopRuntime.Session = joinerSession;
+		joinerSession.SetSnapshotForTest(WorldSnapshot.Write(hostScene.World));
+		CoopRuntime.JoinerPresent(joinerScene.World, joinerScene, joinerMate, 1f);
+	}
+
+	private static void StepTwoJoiners(CoopSession hostSession, CoopSession joiner1Session,
+			CoopSession joiner2Session, MissionScene hostScene, MissionScene joiner1Scene,
+			MissionScene joiner2Scene, byte fireSlot) {
+		var joiner1Mate = CoopRuntime.SquadMachine(joiner1Scene, 1)!;
+		var joiner2Mate = CoopRuntime.SquadMachine(joiner2Scene, 2)!;
+		joiner1Mate.Controls = new MechControls(0, 0, Fire: fireSlot == 1);
+		joiner2Mate.Controls = new MechControls(0, 0, Fire: fireSlot == 2);
+		joiner1Mate.Weapons.PerFrameUpdate();
+		joiner2Mate.Weapons.PerFrameUpdate();
+		hostSession.LatestInputs[1] = new CoopInput((int)hostScene.World.TickCount,
+			joiner1Mate.Controls, joiner1Mate.Target?.ListIndex ?? -1, default, false,
+			CaptureCockpit(joiner1Mate));
+		hostSession.LatestInputs[2] = new CoopInput((int)hostScene.World.TickCount,
+			joiner2Mate.Controls, joiner2Mate.Target?.ListIndex ?? -1, default, false,
+			CaptureCockpit(joiner2Mate));
+
+		CoopRuntime.Session = hostSession;
+		CoopRuntime.ApplyJoinerInputs(hostScene.World, hostScene);
+		hostScene.World.Tick();
+		CoopRuntime.HostTick(hostScene.World, hostScene);
+
+		byte[] snapshot = WorldSnapshot.Write(hostScene.World);
+		joiner1Session.SetSnapshotForTest(snapshot);
+		joiner2Session.SetSnapshotForTest(snapshot);
+		PresentJoiner(joiner1Session, joiner1Scene, 1);
+		PresentJoiner(joiner2Session, joiner2Scene, 2);
+	}
+
+	private static void PresentJoiner(CoopSession session, MissionScene scene, byte slot) {
+		CoopRuntime.Session = session;
+		CoopRuntime.JoinerPresent(scene.World, scene, CoopRuntime.SquadMachine(scene, slot), 1f);
+	}
+
+	private static CoopCockpit CaptureCockpit(MechObject pilot) =>
+		new(pilot.Weapons.Selected, pilot.Weapons.Group, pilot.Weapons.AutoTrack,
+			pilot.Weapons.SingleFire, pilot.Shields.Balance,
+			pilot.Weapons.Slots.Select(mount => mount?.ChargeTarget ?? 0).ToArray(),
+			pilot.Weapons.Slots.Select(mount => mount?.Linked ?? false).ToArray(),
+			pilot.Weapons.Slots.Select(mount => mount?.PodButton ?? false).ToArray(),
+			pilot.Weapons.CaptureNetworkChain());
+
+	private (string Install, MissionScene Scene, MechObject Host, MechObject Mate, string ScriptPath)? Load(
+			int minimumSquad = 2) {
 		if (GameInstall.Locate(null) is not { } install) {
 			return null;
 		}
@@ -507,7 +834,7 @@ public sealed class CoopJoinerCockpitTests : IDisposable {
 		var handoff = ShellTrainingLaunch.Write(_root, GameInstall.MountShell(install), SimulatorPreferences.Defaults(),
 			row: ShellPracticeScreen.RowCount, instantAction: true, new SimRandom(),
 			new short[MissionGenerator.ClearListLength], held: null,
-			out string? failure, wholeSquad: true, minimumSquad: 2);
+			out string? failure, wholeSquad: true, minimumSquad: minimumSquad);
 		if (handoff == null) {
 			Assert.Fail(failure);
 			return null;

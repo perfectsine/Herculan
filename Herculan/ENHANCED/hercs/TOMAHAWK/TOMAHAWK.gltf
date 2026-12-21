@@ -1,7 +1,7 @@
 {
   "asset": {
     "version": "2.0",
-    "generator": "HERCULAN HercGltf"
+    "generator": "HercWorks HercGltf"
   },
   "scene": 0,
   "scenes": [
@@ -34,8 +34,7 @@
         4,
         25,
         26,
-        27,
-        63
+        27
       ],
       "extras": {
         "transformId": 1
@@ -48,7 +47,7 @@
         28,
         29,
         30,
-        64
+        63
       ],
       "translation": [
         -1.38,
@@ -66,7 +65,7 @@
         31,
         32,
         33,
-        65
+        64
       ],
       "translation": [
         1.38,
@@ -86,7 +85,7 @@
         36,
         37,
         38,
-        66
+        65
       ],
       "translation": [
         0,
@@ -102,7 +101,7 @@
       "children": [
         39,
         40,
-        67
+        66
       ],
       "translation": [
         0,
@@ -118,7 +117,7 @@
       "children": [
         41,
         42,
-        68
+        67
       ],
       "translation": [
         0,
@@ -134,7 +133,7 @@
       "children": [
         43,
         44,
-        69
+        68
       ],
       "translation": [
         0,
@@ -150,7 +149,7 @@
       "children": [
         45,
         46,
-        70
+        69
       ],
       "translation": [
         0,
@@ -169,7 +168,7 @@
         47,
         48,
         49,
-        71
+        70
       ],
       "translation": [
         -0.48,
@@ -188,7 +187,7 @@
         50,
         51,
         52,
-        72
+        71
       ],
       "translation": [
         0.48,
@@ -218,7 +217,7 @@
         60,
         61,
         62,
-        73
+        72
       ],
       "translation": [
         0,
@@ -668,15 +667,8 @@
       }
     },
     {
-      "name": "t1_metal",
-      "mesh": 38,
-      "extras": {
-        "transformId": 1
-      }
-    },
-    {
       "name": "t2_s3_f0_metal",
-      "mesh": 39,
+      "mesh": 38,
       "extras": {
         "transformId": 2,
         "cellSequence": 3,
@@ -685,7 +677,7 @@
     },
     {
       "name": "t3_s4_f0_metal",
-      "mesh": 40,
+      "mesh": 39,
       "extras": {
         "transformId": 3,
         "cellSequence": 4,
@@ -694,14 +686,14 @@
     },
     {
       "name": "t4_metal",
-      "mesh": 41,
+      "mesh": 40,
       "extras": {
         "transformId": 4
       }
     },
     {
       "name": "t5_s6_f0_metal",
-      "mesh": 42,
+      "mesh": 41,
       "extras": {
         "transformId": 5,
         "cellSequence": 6,
@@ -710,7 +702,7 @@
     },
     {
       "name": "t6_s6_f0_metal",
-      "mesh": 43,
+      "mesh": 42,
       "extras": {
         "transformId": 6,
         "cellSequence": 6,
@@ -719,7 +711,7 @@
     },
     {
       "name": "t7_s5_f0_metal",
-      "mesh": 44,
+      "mesh": 43,
       "extras": {
         "transformId": 7,
         "cellSequence": 5,
@@ -728,7 +720,7 @@
     },
     {
       "name": "t8_s5_f0_metal",
-      "mesh": 45,
+      "mesh": 44,
       "extras": {
         "transformId": 8,
         "cellSequence": 5,
@@ -737,7 +729,7 @@
     },
     {
       "name": "t9_s1_f0_metal",
-      "mesh": 46,
+      "mesh": 45,
       "extras": {
         "transformId": 9,
         "cellSequence": 1,
@@ -746,7 +738,7 @@
     },
     {
       "name": "t10_s2_f0_metal",
-      "mesh": 47,
+      "mesh": 46,
       "extras": {
         "transformId": 10,
         "cellSequence": 2,
@@ -755,7 +747,7 @@
     },
     {
       "name": "t11_metal",
-      "mesh": 48,
+      "mesh": 47,
       "extras": {
         "transformId": 11
       }
@@ -1355,7 +1347,7 @@
       ]
     },
     {
-      "name": "t1_metal",
+      "name": "t2_s3_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1370,7 +1362,7 @@
       ]
     },
     {
-      "name": "t2_s3_f0_metal",
+      "name": "t3_s4_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1385,7 +1377,7 @@
       ]
     },
     {
-      "name": "t3_s4_f0_metal",
+      "name": "t4_metal",
       "primitives": [
         {
           "attributes": {
@@ -1400,7 +1392,7 @@
       ]
     },
     {
-      "name": "t4_metal",
+      "name": "t5_s6_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1415,7 +1407,7 @@
       ]
     },
     {
-      "name": "t5_s6_f0_metal",
+      "name": "t6_s6_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1430,7 +1422,7 @@
       ]
     },
     {
-      "name": "t6_s6_f0_metal",
+      "name": "t7_s5_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1445,7 +1437,7 @@
       ]
     },
     {
-      "name": "t7_s5_f0_metal",
+      "name": "t8_s5_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1460,7 +1452,7 @@
       ]
     },
     {
-      "name": "t8_s5_f0_metal",
+      "name": "t9_s1_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1475,7 +1467,7 @@
       ]
     },
     {
-      "name": "t9_s1_f0_metal",
+      "name": "t10_s2_f0_metal",
       "primitives": [
         {
           "attributes": {
@@ -1490,7 +1482,7 @@
       ]
     },
     {
-      "name": "t10_s2_f0_metal",
+      "name": "t11_metal",
       "primitives": [
         {
           "attributes": {
@@ -1499,21 +1491,6 @@
             "COLOR_0": 212
           },
           "indices": 213,
-          "mode": 4,
-          "material": 2
-        }
-      ]
-    },
-    {
-      "name": "t11_metal",
-      "primitives": [
-        {
-          "attributes": {
-            "POSITION": 214,
-            "NORMAL": 215,
-            "COLOR_0": 216
-          },
-          "indices": 217,
           "mode": 4,
           "material": 2
         }
@@ -3053,14 +3030,14 @@
       "count": 144,
       "type": "VEC3",
       "min": [
-        -0.28,
-        -0.21839999,
-        -0.28
+        -0.23628215,
+        -0.18430008,
+        -0.23628215
       ],
       "max": [
-        0.28,
-        0.21839999,
-        0.28
+        0.23628215,
+        0.18430008,
+        0.23628215
       ]
     },
     {
@@ -3087,14 +3064,14 @@
       "count": 144,
       "type": "VEC3",
       "min": [
-        -0.23628215,
-        -0.18430008,
-        -0.23628215
+        -0.24238755,
+        -0.18906228,
+        -0.24238755
       ],
       "max": [
-        0.23628215,
-        0.18430008,
-        0.23628215
+        0.24238755,
+        0.18906228,
+        0.24238755
       ]
     },
     {
@@ -3121,14 +3098,14 @@
       "count": 144,
       "type": "VEC3",
       "min": [
-        -0.24238755,
-        -0.18906228,
-        -0.24238755
+        -0.23628215,
+        -0.18430008,
+        -0.23628215
       ],
       "max": [
-        0.24238755,
-        0.18906228,
-        0.24238755
+        0.23628215,
+        0.18430008,
+        0.23628215
       ]
     },
     {
@@ -3155,14 +3132,14 @@
       "count": 144,
       "type": "VEC3",
       "min": [
-        -0.23628215,
-        -0.18430008,
-        -0.23628215
+        -0.24238755,
+        -0.18906228,
+        -0.24238755
       ],
       "max": [
-        0.23628215,
-        0.18430008,
-        0.23628215
+        0.24238755,
+        0.18906228,
+        0.24238755
       ]
     },
     {
@@ -3189,14 +3166,14 @@
       "count": 144,
       "type": "VEC3",
       "min": [
-        -0.24238755,
-        -0.18906228,
-        -0.24238755
+        -0.28,
+        -0.21839999,
+        -0.28
       ],
       "max": [
-        0.24238755,
-        0.18906228,
-        0.24238755
+        0.28,
+        0.21839999,
+        0.28
       ]
     },
     {
@@ -3281,40 +3258,6 @@
     },
     {
       "bufferView": 213,
-      "componentType": 5123,
-      "count": 144,
-      "type": "SCALAR"
-    },
-    {
-      "bufferView": 214,
-      "componentType": 5126,
-      "count": 144,
-      "type": "VEC3",
-      "min": [
-        -0.28,
-        -0.21839999,
-        -0.28
-      ],
-      "max": [
-        0.28,
-        0.21839999,
-        0.28
-      ]
-    },
-    {
-      "bufferView": 215,
-      "componentType": 5126,
-      "count": 144,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 216,
-      "componentType": 5126,
-      "count": 144,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 217,
       "componentType": 5123,
       "count": 144,
       "type": "SCALAR"
@@ -4604,36 +4547,12 @@
       "byteOffset": 384484,
       "byteLength": 288,
       "target": 34963
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 384772,
-      "byteLength": 1728,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 386500,
-      "byteLength": 1728,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 388228,
-      "byteLength": 1728,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 389956,
-      "byteLength": 288,
-      "target": 34963
     }
   ],
   "buffers": [
     {
       "uri": "TOMAHAWK.bin",
-      "byteLength": 390244
+      "byteLength": 384772
     }
   ],
   "materials": [

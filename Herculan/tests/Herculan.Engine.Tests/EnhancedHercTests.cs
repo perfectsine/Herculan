@@ -148,6 +148,7 @@ public sealed class EnhancedHercTests : IDisposable {
 		Assert.Contains(loaded.Segments, segment => segment.Vertices.Any(vertex => vertex.Textured > 0.5f));
 		Assert.Contains(loaded.Segments, segment => segment.Vertices.Any(vertex =>
 			vertex.ShadeRamp is HercGltf.MaterialGlass or HercGltf.MaterialMetal or HercGltf.MaterialArmor));
+		Assert.Empty(HercRemeshContract.Check(reference, Path.Combine(output, "OUTLAW.gltf")));
 		Assert.DoesNotContain(loaded.Segments.SelectMany(segment => segment.Vertices), vertex =>
 			vertex.Textured < 0.5f && vertex.ShadeRamp == HercGltf.MaterialArmor
 				&& vertex.Color.X > 0.7f && vertex.Color.Y > 0.7f);

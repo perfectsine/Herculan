@@ -6,11 +6,15 @@ using Herculan.Es2.World;
 namespace Herculan.Es2.Net;
 
 /// <summary>
-/// Captures and applies the host-owned career. Joiners write the working files into <c>data\</c>
-/// and never into <c>sav\</c>. This is HERCULAN's own path.
+/// Captures and applies the host-owned career. Joiners write the working files into their own
+/// folder and never into <c>sav\</c> or the shared install <c>data\</c>. This is HERCULAN's own path.
 /// </summary>
 public static class CoopCareer {
-	/// <summary>The career the host currently holds, ready to send.</summary>
+	/// <summary>
+	/// The career the host currently holds, ready to send. <c>player.mec</c> is exported from the
+	/// live hangar: hangar screens do not rewrite that file until mission load or Rock &amp; Roll, so
+	/// the copy on disk is the squad as it stood when the mission was loaded.
+	/// </summary>
 	/// <param name="game">The host's game in progress.</param>
 	public static CoopCareerState Capture(GameInProgress game) {
 		byte[] save = [];
@@ -19,34 +23,42 @@ public static class CoopCareer {
 			save = new PlayerSaveTransform().Write(loaded) ?? [];
 		}
 
+		byte[] player = game.InProgress
+			? ShellMissionLaunch.ExportPlayerMec(game.Hangar)
+			: ReadOrEmpty(game.WorkingFiles.Player);
+
 		return new CoopCareerState(game.InProgress, (byte)game.Mode, save,
 			ReadOrEmpty(game.WorkingFiles.Script), ReadOrEmpty(game.WorkingFiles.Text),
-			ReadOrEmpty(game.WorkingFiles.Player));
+			player);
 	}
 
 	/// <summary>
-	/// Writes the host's working files into <paramref name="installRoot"/>'s <c>data\</c> and
-	/// adopts the career. Does not write <c>sav\</c>.
+	/// Writes the host's working files into <paramref name="dataDirectory"/> and adopts the career.
+	/// Does not write <c>sav\</c>.
 	/// </summary>
-	/// <param name="installRoot">The joiner's install.</param>
+	/// <param name="dataDirectory">The joiner's working folder.</param>
 	/// <param name="game">The joiner's game in progress.</param>
 	/// <param name="state">The career the host sent.</param>
-	/// <returns>The adopted save and working files, or null when the host has no game.</returns>
-	public static (PlayerSave Game, ShellHangar Hangar, ShellWorkingFiles Files)? Apply(string installRoot,
+	/// <returns>The adopted save and working files, or null when the host has no game or a write fails.</returns>
+	public static (PlayerSave Game, ShellHangar Hangar, ShellWorkingFiles Files)? Apply(string dataDirectory,
 			GameInProgress game, CoopCareerState state) {
 		if (!state.InProgress || state.Save.Length == 0
 				|| new PlayerSaveTransform().Parse(state.Save) is not { } restored) {
 			return null;
 		}
 
-		string data = ShellWorkingFiles.DataDirectory(installRoot);
-		Directory.CreateDirectory(data);
-		WriteIfPresent(Path.Combine(data, MissionLoader.ScriptFileName), state.Script);
-		WriteIfPresent(Path.Combine(data, MissionLoader.TextFileName), state.Text);
-		WriteIfPresent(Path.Combine(data, MissionLoader.PlayerFileName), state.Player);
+		Directory.CreateDirectory(dataDirectory);
+		if (!ShellWorkingFiles.TryWrite(() => {
+				WriteIfPresent(Path.Combine(dataDirectory, MissionLoader.ScriptFileName), state.Script);
+				WriteIfPresent(Path.Combine(dataDirectory, MissionLoader.TextFileName), state.Text);
+				WriteIfPresent(Path.Combine(dataDirectory, MissionLoader.PlayerFileName), state.Player);
+			}, out string? failure)) {
+			Console.Error.WriteLine($"Co-op career write failed: {failure}");
+			return null;
+		}
 
 		var hangar = ShellHangar.From(restored);
-		var files = ShellWorkingFiles.In(data);
+		var files = ShellWorkingFiles.In(dataDirectory);
 		game.AdoptRemote(restored, hangar, files, (ShellCampaignMode)state.Mode);
 		return (restored, hangar, files);
 	}

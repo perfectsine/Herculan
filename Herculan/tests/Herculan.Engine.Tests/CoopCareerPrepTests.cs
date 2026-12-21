@@ -53,13 +53,39 @@ public sealed class CoopCareerPrepTests : IDisposable {
 		}
 
 		string joinerRoot = Path.Combine(_root, "joiner");
+		string joinerData = Path.Combine(_root, "joiner-coop");
 		Directory.CreateDirectory(ShellWorkingFiles.DataDirectory(joinerRoot));
 		Directory.CreateDirectory(ShellSaveSlots.Directory(joinerRoot));
+		Directory.CreateDirectory(joinerData);
 		var game = NewGame(joinerRoot);
-		Assert.NotNull(CoopCareer.Apply(joinerRoot, game, career.State));
+		Assert.NotNull(CoopCareer.Apply(joinerData, game, career.State));
 		Assert.True(game.InProgress);
-		Assert.True(File.Exists(Path.Combine(ShellWorkingFiles.DataDirectory(joinerRoot), "script.dat")));
+		Assert.True(File.Exists(Path.Combine(joinerData, "script.dat")));
+		Assert.False(File.Exists(Path.Combine(ShellWorkingFiles.DataDirectory(joinerRoot), "script.dat")));
 		Assert.Empty(Directory.GetFiles(ShellSaveSlots.Directory(joinerRoot), "GAME_*.SAV"));
+	}
+
+	[Fact]
+	public void JoinerAdoptSucceedsWhileTheInstallScriptIsHeld() {
+		if (HostCareer() is not { } career) {
+			return;
+		}
+
+		string joinerRoot = Path.Combine(_root, "held-joiner");
+		string joinerData = Path.Combine(_root, "held-coop");
+		string installData = ShellWorkingFiles.DataDirectory(joinerRoot);
+		Directory.CreateDirectory(installData);
+		Directory.CreateDirectory(ShellSaveSlots.Directory(joinerRoot));
+		Directory.CreateDirectory(joinerData);
+		string heldScript = Path.Combine(installData, "script.dat");
+		File.WriteAllBytes(heldScript, [1, 2, 3, 4]);
+		var game = NewGame(joinerRoot);
+		using (new FileStream(heldScript, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) {
+			Assert.NotNull(CoopCareer.Apply(joinerData, game, career.State));
+		}
+
+		Assert.True(File.Exists(Path.Combine(joinerData, "script.dat")));
+		Assert.Equal([1, 2, 3, 4], File.ReadAllBytes(heldScript));
 	}
 
 	[Fact]
@@ -96,6 +122,30 @@ public sealed class CoopCareerPrepTests : IDisposable {
 		var snapshot = CoopCareer.Capture(career.Game);
 		Assert.True(snapshot.Save.Length > 0);
 		Assert.Equal(hangar.SalvageKilograms, ShellHangar.From(new HercWorks.Core.Io.Transform.Common.PlayerSaveTransform().Parse(snapshot.Save)).SalvageKilograms);
+	}
+
+	[Fact]
+	public void CaptureExportsPlayerMecFromTheHangarAfterPrep() {
+		if (HostCareer() is not { } career) {
+			return;
+		}
+
+		string? playerPath = career.Game.WorkingFiles.Player;
+		Assert.False(string.IsNullOrEmpty(playerPath));
+		byte[] loadFile = File.ReadAllBytes(playerPath);
+		File.WriteAllBytes(playerPath, [0, 1, 2, 3]);
+
+		int bay = career.Game.Hangar.FirstBuiltBay();
+		Assert.True(bay >= 0);
+		if (career.Game.Hangar.Bay(bay) is { MountCapacity: > 0 } machine && machine.WeaponAt(0) != 0) {
+			career.Game.Hangar.FitMount(machine, 0, 0);
+		}
+
+		byte[] exported = ShellMissionLaunch.ExportPlayerMec(career.Game.Hangar);
+		var snapshot = CoopCareer.Capture(career.Game);
+		Assert.Equal(exported, snapshot.Player);
+		Assert.NotEqual(loadFile, snapshot.Player);
+		Assert.Equal([0, 1, 2, 3], File.ReadAllBytes(playerPath));
 	}
 
 	[Fact]

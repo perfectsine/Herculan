@@ -40,6 +40,19 @@ public static class CoopRuntime {
 	/// <summary>Whether a co-op session is up.</summary>
 	public static bool Active => Session != null && Role != CoopRole.None;
 
+	/// <summary>
+	/// A joiner's own folder for career working files and the mission handoff, so clients sharing
+	/// one install each keep their own <c>script.dat</c>. Prefs stay in the install's <c>data\</c>.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	public static string JoinerWorkingDirectory() {
+		string directory = Path.Combine(
+			Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+			"HercWorks", "coop", Environment.ProcessId.ToString());
+		Directory.CreateDirectory(directory);
+		return directory;
+	}
+
 	/// <summary>Sends the host-owned career to every joiner.</summary>
 	/// <param name="game">The host's game in progress.</param>
 	public static void BroadcastCareer(GameInProgress game) {
