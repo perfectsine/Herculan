@@ -1,4 +1,5 @@
 using Herculan.Engine.Gl;
+using Herculan.Engine.Render;
 using Herculan.Es2.Render;
 using Silk.NET.OpenGL;
 
@@ -16,6 +17,7 @@ public sealed class SceneUploads : IDisposable {
 		TerrainTexture = scene.Models.TerrainBank != null ? scene.Models.TerrainBank.Atlas.Upload(gl, indexed: true) : null;
 		EnhancedTerrainTexture = scene.Models.TerrainBank?.EnhancedAtlas?.Upload(gl, linear: true);
 		UploadFlora(gl, scene);
+		var enhancedAtlases = new Dictionary<TextureAtlas, GpuTexture>(ReferenceEqualityComparer.Instance);
 
 		// Which models are actually going to be drawn a node at a time: one whose segments exist *and*
 		// whose object has an animation thread to pose them with. A shape that carries no ANAnimList has
@@ -62,6 +64,16 @@ public sealed class SceneUploads : IDisposable {
 					SpriteTextures[model.Key] = model.Atlas.Upload(gl);
 				}
 			}
+
+			if (model.EnhancedAtlas is { } enhancedAtlas) {
+				if (!enhancedAtlases.TryGetValue(enhancedAtlas, out var uploaded)) {
+					uploaded = enhancedAtlas.Upload(gl, linear: true);
+					enhancedAtlases[enhancedAtlas] = uploaded;
+					_disposables.Add(uploaded);
+				}
+
+				EnhancedTextures[model.Key] = uploaded;
+			}
 		}
 
 		_disposables.AddRange(Meshes.Values);
@@ -91,6 +103,12 @@ public sealed class SceneUploads : IDisposable {
 	public Dictionary<string, GpuTexture> Textures { get; } = new();
 
 	/// <summary>
+	/// Each structure model's enhanced RGB atlas, sampled linearly. Models that share a bank share
+	/// the upload. See <see cref="Herculan.Es2.Render.EnhancedStructures"/>.
+	/// </summary>
+	public Dictionary<string, GpuTexture> EnhancedTextures { get; } = new();
+
+	/// <summary>
 	/// Billboards blit a frame unlit, so they need the atlas as COLOUR where a lit mesh needs it as palette
 	/// indices (see PaletteRampTable). Only the shapes that actually carry sprites get the second upload.
 	/// </summary>
@@ -112,6 +130,10 @@ public sealed class SceneUploads : IDisposable {
 
 	/// <summary>The model's indexed atlas handle, or none.</summary>
 	public uint? TextureOf(string key) => Textures.TryGetValue(key, out var bound) ? bound.Handle : null;
+
+	/// <summary>The model's enhanced structure atlas handle, or none.</summary>
+	public uint? EnhancedTextureOf(string key) =>
+		EnhancedTextures.TryGetValue(key, out var bound) ? bound.Handle : null;
 
 	public void Dispose() {
 		TerrainMesh.Dispose();

@@ -336,12 +336,16 @@ uniform float uFogStart;
 uniform float uFogEnd;
 uniform sampler2D uTexture;
 uniform bool uTextureEnabled;
-// Enhanced terrain: uTexture holds RGB rather than a palette index, and the baked shade byte
-// multiplies that colour. Off for every vanilla draw. See SceneItem.RgbTexture.
+// Enhanced terrain and enhanced structures: uTexture holds RGB rather than a palette index, and
+// the shade byte lights that colour through uRgbShadeScale. Off for every vanilla draw. See
+// SceneItem.RgbTexture.
 uniform bool uRgbTexture;
-// A remeshed HERC: RGB albedo, sun plus a small ambient, retail fog. Off for every vanilla draw.
-// See SceneItem.EnhancedMesh.
+// A remeshed HERC: RGB albedo lit from the same shade byte and ramp brightness, retail fog. Off
+// for every vanilla draw. See SceneItem.EnhancedMesh.
 uniform bool uEnhancedMesh;
+// Per shade row, the theater ramp's mean brightness over the palette. See PaletteRampTable.RgbShadeScale.
+uniform float uRgbShadeScale[32];
+uniform bool uRgbShadeScaleEnabled;
 uniform vec3 uLightDirection;
 uniform float uShadeRampRows;
 // The row of uShadeRampTable holding the palette straight through. See SurfaceRampTable.PaletteRow.
@@ -375,6 +379,18 @@ const vec3 PALETTE_RAMP_MISSING = vec3(0.0);
 // A table's alpha, which carries a palette byte, as that byte.
 int paletteByte(float alpha) {
 	return int(floor(alpha * 255.0 + 0.5));
+}
+
+// How brightly an RGB texel is lit at this shade. The indexed path looks the texel up in the
+// theater ramp; an RGB replacement has no index, so it takes that row's mean brightness instead.
+// shade/255 would put a face turned from the sun at black, where the ramp's row 0 is about 0.36.
+float rgbShadeLight(float shade) {
+	if (!uRgbShadeScaleEnabled || uShadeLevels < 1.0) {
+		return shade / 255.0;
+	}
+
+	float row = clamp(floor(shade * (uShadeLevels - 1.0) / 256.0), 0.0, min(uShadeLevels, 32.0) - 1.0);
+	return uRgbShadeScale[int(row)];
 }
 
 // The live palette's colour for entry `index`, or `missing` where the palette lacks it.
@@ -732,8 +748,8 @@ void main() {
 	bool texturedExact = false;
 	if (uEnhancedMesh) {
 		// Remeshed HERC: sample RGB albedo when the vertex is textured, otherwise the vertex
-		// colour, and light with the mission sun plus a small ambient so shadowed plates are
-		// not ramp-black. Fog still applies below. Vanilla surfaces never take this branch.
+		// colour, and light it from the same face shade a vanilla textured face uses. Fog still
+		// applies below. Vanilla surfaces never take this branch.
 		vec3 albedo = vColor;
 		if (textured) {
 			vec2 uv = vUvWeight > 0.0 ? vUV / vUvWeight : vUV;
@@ -746,18 +762,14 @@ void main() {
 		}
 
 		// Retail stamps already carry panel lines, vents and the visor. A screen-space bump from
-		// the albedo's luminance turns those stamps into relief, and each material class takes
-		// its own spec. Vanilla surfaces never take this branch.
+		// the albedo's luminance turns those stamps into relief for the specular only, so the
+		// face shade stays the retail half-lambert. Vanilla surfaces never take this branch.
 		vec3 n = normalize(vWorldNormal);
 		float lum = dot(albedo, vec3(0.30, 0.59, 0.11));
 		float hx = dFdx(lum);
 		float hy = dFdy(lum);
 		n = normalize(n + vec3(-hx, -hy, 0.0) * 2.8);
 		float material = vShadeRamp;
-		float ndotl = max(dot(n, -normalize(uLightDirection)), 0.0);
-		float ambient = material > 0.5 && material < 1.5 ? 0.16 : 0.22;
-		float ao = clamp(1.0 - length(vec2(hx, hy)) * 3.5, 0.58, 1.0);
-		ao *= mix(0.84, 1.0, n.y * 0.5 + 0.5);
 		vec3 viewDir = normalize(-vViewPosition);
 		vec3 halfDir = normalize(-normalize(uLightDirection) + viewDir);
 		float specPower = material > 0.5 && material < 1.5 ? 64.0
@@ -769,11 +781,8 @@ void main() {
 			: material > 2.5 ? 0.04
 			: 0.10;
 		float spec = pow(max(dot(n, halfDir), 0.0), specPower) * specStrength;
-		if (material > 0.5 && material < 1.5) {
-			albedo *= vec3(0.55, 0.62, 0.70);
-		}
 
-		baseColor = albedo * (ambient + (1.0 - ambient) * ndotl) * ao + vec3(spec);
+		baseColor = albedo * rgbShadeLight(shade) + vec3(spec);
 		texturedExact = true;
 	} else if (textured) {
 #ifdef TEXTURE_WALK
@@ -810,10 +819,11 @@ void main() {
 			discard;
 		}
 
-		// Enhanced terrain samples RGB and lights it from the baked shade byte. Distance still
-		// fades through the fog mix below, because this path does not settle fog through the ramp.
+		// Enhanced terrain and enhanced structures sample RGB and light it from the theater
+		// ramp's row brightness. Distance still fades through the fog mix below, because this
+		// path does not settle fog through the ramp.
 		if (uRgbTexture) {
-			baseColor = texel.rgb * (shade / 255.0);
+			baseColor = texel.rgb * rgbShadeLight(shade);
 			// Skip the untextured ground fill below: that branch runs whenever a textured
 			// fragment did not settle through the palette ramp, and terrain always carries a
 			// fill index. Fog still applies, because this path does not set fogSettled.

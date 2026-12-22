@@ -67,11 +67,16 @@ namespace Herculan.Es2.Scene;
 /// Whether this model is a remeshed HERC drawn with RGB materials rather than the retail palette
 /// path. See <see cref="EnhancedHercs"/>.
 /// </param>
+/// <param name="EnhancedAtlas">
+/// The higher-resolution RGB atlas the enhanced-structures tweak draws, packed on
+/// <paramref name="Atlas"/>'s layout so the mesh UVs stay valid. Null when this model is not a
+/// structure, or when that atlas could not be built. See <see cref="EnhancedStructures"/>.
+/// </param>
 public sealed record SceneModel(
 	string Key, MeshVertex[] Mesh, int TriangleVertexCount, TextureAtlas? Atlas,
 	int HeightWorldUnits, MeshSegment[] Segments, SpriteQuad[][] Sprites,
 	MeshCell[] Cells, int PointVertexCount = 0, int ShapeRadius = 0, MeshBuild? GroundMesh = null,
-	bool EnhancedMesh = false);
+	bool EnhancedMesh = false, TextureAtlas? EnhancedAtlas = null);
 
 /// <summary>
 /// Loads and caches the models a mission needs, keyed so identical unit types share one mesh and one
@@ -103,6 +108,7 @@ public sealed class SceneModelLibrary {
 
 	private readonly Dictionary<string, SceneModel?> _models = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, TextureAtlas?> _atlases = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, TextureAtlas?> _enhancedAtlases = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, DynamixThreeSpaceModel?> _files = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, GridShapeLibrary?> _shapeLibraries = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<(string Library, int Index), ShapeVolume?> _volumes = new();
@@ -849,6 +855,9 @@ public sealed class SceneModelLibrary {
 		}
 
 		var atlas = bankName != null ? LoadAtlas(bankName, transparentBank) : null;
+		var enhancedAtlas = atlas != null && bankName != null && EnhancedStructures.IsStructureBank(bankName)
+			? LoadEnhancedAtlas(bankName, atlas)
+			: null;
 		MeshBuild build;
 		MeshBuild? ground = null;
 		if (splitGround) {
@@ -878,7 +887,8 @@ public sealed class SceneModelLibrary {
 				: Array.Empty<MeshCell>(),
 			build.PointVertexCount,
 			root is TSBasePart basePart ? basePart.Radius : 0,
-			ground);
+			ground,
+			EnhancedAtlas: enhancedAtlas);
 	}
 
 	/// <summary>
@@ -963,5 +973,21 @@ public sealed class SceneModelLibrary {
 
 		_atlases[key] = atlas;
 		return atlas;
+	}
+
+	/// <summary>
+	/// The enhanced RGB atlas for a structure bank, packed on <paramref name="vanilla"/>'s layout.
+	/// Cached per bank: every structure that samples <c>BASETEX</c> shares one enhanced atlas.
+	/// </summary>
+	/// <param name="bankName">The structure bank's base name.</param>
+	/// <param name="vanilla">The packed vanilla atlas the mesh UVs were built from.</param>
+	private TextureAtlas? LoadEnhancedAtlas(string bankName, TextureAtlas vanilla) {
+		if (_enhancedAtlases.TryGetValue(bankName, out var cached)) {
+			return cached;
+		}
+
+		var enhanced = EnhancedStructures.Build(_content.InstallRoot, bankName, vanilla);
+		_enhancedAtlases[bankName] = enhanced;
+		return enhanced;
 	}
 }

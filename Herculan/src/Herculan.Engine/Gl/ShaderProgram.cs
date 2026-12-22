@@ -110,6 +110,15 @@ public sealed class ShaderProgram : IDisposable {
 
 	public void SetFloat(string name, float value) => _gl.Uniform1(Location(name), value);
 
+	/// <summary>Uploads a float uniform array, such as the RGB shade-row scales.</summary>
+	/// <param name="name">The uniform's name.</param>
+	/// <param name="values">The array, in declaration order.</param>
+	public unsafe void SetFloats(string name, ReadOnlySpan<float> values) {
+		fixed (float* ptr = values) {
+			_gl.Uniform1(Location(name), (uint)values.Length, ptr);
+		}
+	}
+
 	public void SetInt(string name, int value) => _gl.Uniform1(Location(name), value);
 
 	public void SetUInt(string name, uint value) => _gl.Uniform1(Location(name), value);

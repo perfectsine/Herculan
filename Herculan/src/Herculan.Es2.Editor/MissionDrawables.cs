@@ -36,6 +36,9 @@ internal sealed class MissionDrawables : IDisposable {
 	private readonly Dictionary<string, GpuMesh> _modelMeshes = new();
 	private readonly Dictionary<string, GpuMesh[]> _modelCells = new();
 	private readonly Dictionary<string, GpuTexture> _modelTextures = new();
+	private readonly Dictionary<string, GpuTexture> _enhancedModelTextures = new();
+	private readonly Dictionary<TextureAtlas, GpuTexture> _enhancedAtlases = new(ReferenceEqualityComparer.Instance);
+	private readonly bool _enhancedStructures;
 	private readonly Dictionary<string, GpuMesh> _groundMeshes = new();
 
 	/// <summary>
@@ -74,6 +77,7 @@ internal sealed class MissionDrawables : IDisposable {
 			: null;
 		bool enhanced = enhancedTerrain != null
 			&& TweakSettings.Current.GetSettingValue(Es2TweakSettingDefinitions.EnhancedTerrain);
+		_enhancedStructures = TweakSettings.Current.GetSettingValue(Es2TweakSettingDefinitions.EnhancedStructures);
 
 		foreach (var model in scene.Models.All) {
 			UploadModel(model);
@@ -135,7 +139,8 @@ internal sealed class MissionDrawables : IDisposable {
 
 		UploadModel(model);
 		var frames = sceneObject.Object.CellFrames;
-		uint? textureHandle = _modelTextures.TryGetValue(model.Key, out var texture) ? texture.Handle : null;
+		uint? textureHandle = TextureHandleOf(model);
+		bool rgb = UsesEnhancedStructure(model);
 		var draw = new ObjectDraw { Transform = MissionScene.TransformOf(sceneObject) };
 		var transform = draw.Transform;
 
@@ -151,7 +156,9 @@ internal sealed class MissionDrawables : IDisposable {
 
 		// Filed as the simulator's submit files a structure: by its position and its body radius.
 		if (_groundMeshes.TryGetValue(model.Key, out var groundMesh)) {
-			var groundItem = new SceneItem(groundMesh, transform, textureHandle);
+			var groundItem = new SceneItem(groundMesh, transform, textureHandle) {
+				RgbTexture = rgb
+			};
 			draw.Items.Add(groundItem);
 			draw.GroundShape = GroundLayer.Shapes.Count;
 			GroundLayer.Shapes.Add(new GroundShapeDraw(groundItem, sceneObject.Object.Position,
@@ -175,7 +182,8 @@ internal sealed class MissionDrawables : IDisposable {
 	// split by cell is its pieces <shown> passes, every detail part at its finest level, each piece under a TSBSPPart joined
 	// to a group for that part; the ground plane stays with _groundMeshes. One not split is its flat mesh.
 	private bool AddModelItems(List<SceneItem> into, SceneModel model, Func<Matrix4x4> transform, Func<CellGate, bool> shown) {
-		uint? textureHandle = _modelTextures.TryGetValue(model.Key, out var texture) ? texture.Handle : null;
+		uint? textureHandle = TextureHandleOf(model);
+		bool rgb = UsesEnhancedStructure(model);
 		if (_modelCells.TryGetValue(model.Key, out var cellMeshes)) {
 			var groups = new Dictionary<BspTree, BspDrawGroup>();
 			for (int i = 0; i < cellMeshes.Length; i++) {
@@ -186,7 +194,8 @@ internal sealed class MissionDrawables : IDisposable {
 				}
 
 				var part = new SceneItem(cellMeshes[i], transform(), textureHandle) {
-					EnhancedMesh = model.EnhancedMesh
+					EnhancedMesh = model.EnhancedMesh,
+					RgbTexture = rgb
 				};
 				into.Add(part);
 				if (cell.Leaf is { } leaf) {
@@ -205,7 +214,8 @@ internal sealed class MissionDrawables : IDisposable {
 
 		if (_modelMeshes.TryGetValue(model.Key, out var mesh)) {
 			into.Add(new SceneItem(mesh, transform(), textureHandle) {
-				EnhancedMesh = model.EnhancedMesh
+				EnhancedMesh = model.EnhancedMesh,
+				RgbTexture = rgb
 			});
 			return true;
 		}
@@ -369,7 +379,24 @@ internal sealed class MissionDrawables : IDisposable {
 				? model.Atlas.Upload(_gl, linear: true)
 				: model.Atlas.Upload(_gl, indexed: true));
 		}
+
+		if (model.EnhancedAtlas is { } enhancedAtlas) {
+			if (!_enhancedAtlases.TryGetValue(enhancedAtlas, out var uploaded)) {
+				uploaded = Keep(enhancedAtlas.Upload(_gl, linear: true));
+				_enhancedAtlases[enhancedAtlas] = uploaded;
+			}
+
+			_enhancedModelTextures[model.Key] = uploaded;
+		}
 	}
+
+	private uint? TextureHandleOf(SceneModel model) =>
+		UsesEnhancedStructure(model) && _enhancedModelTextures.TryGetValue(model.Key, out var enhanced)
+			? enhanced.Handle
+			: _modelTextures.TryGetValue(model.Key, out var texture) ? texture.Handle : null;
+
+	private bool UsesEnhancedStructure(SceneModel model) =>
+		_enhancedStructures && _enhancedModelTextures.ContainsKey(model.Key);
 
 	// One object's items, the chassis' or the structure's first, and the transform its BSP draw groups read each frame. A
 	// HERC's guns are among the items, and each is listed again with its own transform.

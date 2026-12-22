@@ -186,6 +186,16 @@ public static class Es2TweakSettingDefinitions {
 	public static readonly TweakSettingDefinition<bool> EnhancedHercs = new("tweak.enhanced_hercs", TweakCategory.Cosmetic, defaultValue: true, recommendedValue: true);
 
 	/// <summary>
+	/// Draw bases and structure vehicles from a higher-resolution RGB atlas, sampled with bilinear
+	/// filtering and lit from the baked shade byte. Off, structures are the original indexed frames,
+	/// point-sampled through the theater ramp. Replacement frames, when present, are read from
+	/// <c>ENHANCED\structures\{bank}\{nn}.png</c> beside the executable or under the install; otherwise
+	/// the original frames are upscaled in memory. Lattice cutouts stay holes. The simulation stays as
+	/// it is. See <see cref="Render.EnhancedStructures"/>.
+	/// </summary>
+	public static readonly TweakSettingDefinition<bool> EnhancedStructures = new("tweak.enhanced_structures", TweakCategory.Cosmetic, defaultValue: true, recommendedValue: true);
+
+	/// <summary>
 	/// Scatter theater plants over open ground. Earthsiege 2 draws no flora; this is HERCULAN's own
 	/// cosmetic layer. Placement is a hash of the zone and the cell, so the simulation is unchanged.
 	/// Pads, roads, steep faces and the ground around structures stay clear. Replacement cards, when
@@ -377,6 +387,6 @@ public static class Es2TweakSettingDefinitions {
 		ChargeBarPowerLevel, FlashThroughSecondHit, ShowAltitudeTape, DropPodSoundFromPod, FixRepairDiagramSides,
 		FixTerrainHitPoint, FlyerIgnoresPlayerThrottle, LandskimmerDifficultyTactics, StrandedStingrayClosesIn, GuardHoldsUntilDestroyed, SquadmatesJoinFight, FixAiBugs, FixGunsightDrag, FixRaptorIIPerspective, ResetCountersOnReplay, SquadmateClearOfTransport, FailWhileEngaged,
 		AutoFillSaveName, AutoSaveSlot10, ClearerSquadOrders, PlayLastMusicTrack, ShuffleMissionMusic, ChangePbwBeamHue, PerPixelDepthSorting,
-		EnhancedTerrain, EnhancedHercs, TerrainFlora, ExtendedTerrainDistance,
+		EnhancedTerrain, EnhancedHercs, EnhancedStructures, TerrainFlora, ExtendedTerrainDistance,
 	};
 }

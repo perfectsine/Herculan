@@ -74,6 +74,9 @@ public sealed class WorldDrawItems {
 	private SimulatorPreferences? _preferences;
 	private readonly SceneItem[] _floraItems;
 
+	// Structure pieces that can swap between the vanilla indexed atlas and the enhanced RGB one.
+	private readonly List<(SceneItem Item, uint? Vanilla, uint Enhanced)> _structureTextures = new();
+
 	public WorldDrawItems(MissionScene scene, SceneUploads uploads, DrawFiling filing, uint? terrainTexture) {
 		_scene = scene;
 		_uploads = uploads;
@@ -145,6 +148,7 @@ public sealed class WorldDrawItems {
 			? All.Where(entry => !playerItems.Contains(entry)).ToArray()
 			: All;
 		ApplyFloraVisible();
+		ApplyEnhancedStructures();
 	}
 
 	public SceneItem Terrain { get; }
@@ -194,6 +198,15 @@ public sealed class WorldDrawItems {
 		bool show = TweakSettings.Current.GetSettingValue(Es2TweakSettingDefinitions.TerrainFlora);
 		foreach (var item in _floraItems) {
 			item.Visible = show;
+		}
+	}
+
+	/// <summary>Binds each structure to the enhanced RGB atlas or the vanilla indexed one, matching the live tweak.</summary>
+	public void ApplyEnhancedStructures() {
+		bool enhanced = TweakSettings.Current.GetSettingValue(Es2TweakSettingDefinitions.EnhancedStructures);
+		foreach (var (item, vanilla, rgb) in _structureTextures) {
+			item.TextureHandle = enhanced ? rgb : vanilla;
+			item.RgbTexture = enhanced;
 		}
 	}
 
@@ -334,6 +347,7 @@ public sealed class WorldDrawItems {
 						DetailSelected = root == 0,
 						EnhancedMesh = rootModel.EnhancedMesh
 					};
+					BindStructureTexture(part, rootModel);
 
 					if (segment.Ground) {
 						GroundLayer.ObjectGround.Add(part);
@@ -402,6 +416,7 @@ public sealed class WorldDrawItems {
 				var part = new SceneItem(cells[i], MissionScene.TransformOf(sceneObject), texture) {
 					LightSubject = sceneObject.Object
 				};
+				BindStructureTexture(part, model);
 				JoinGroundOrBspGroup(part, cell, cellGroups, sceneObject);
 
 				cellItems[i] = part;
@@ -441,6 +456,7 @@ public sealed class WorldDrawItems {
 		var item = new SceneItem(mesh, MissionScene.TransformOf(sceneObject), texture) {
 			LightSubject = sceneObject.Object
 		};
+		BindStructureTexture(item, model);
 		built.Add(item);
 
 		if (isPlayer) {
@@ -481,6 +497,7 @@ public sealed class WorldDrawItems {
 					LightSubject = structure,
 					Visible = false
 				};
+				BindStructureTexture(hulkItem, hulk);
 				JoinGroundOrBspGroup(hulkItem, hulk.Cells[i], hulkGroups, sceneObject);
 
 				hulkItems[i] = (hulkItem, gate);
@@ -492,6 +509,14 @@ public sealed class WorldDrawItems {
 		}
 
 		_wreckable.Add((sceneObject, structure, structureItems, hulkItems, posed));
+	}
+
+	private void BindStructureTexture(SceneItem item, SceneModel model) {
+		if (_uploads.EnhancedTextureOf(model.Key) is not { } enhanced) {
+			return;
+		}
+
+		_structureTextures.Add((item, item.TextureHandle, enhanced));
 	}
 
 	// A piece baked at the rest pose joins its object's group for the part it is a child of,

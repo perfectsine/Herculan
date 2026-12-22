@@ -92,6 +92,17 @@ public sealed class PaletteRampTable {
 	public int Height => ShadeRows * DepthSlices + 1;
 
 	/// <summary>
+	/// How brightly each shade row of slice 0 lights an RGB texel, as the row's mean luminance over
+	/// the palette's own. Enhanced terrain, structures and HERCs have no palette index to look up,
+	/// so they multiply the sampled colour by this instead of by <c>shade / 255</c>.
+	///
+	/// <para>A scalar cannot reproduce the ramp's per-colour remap
+	/// (docs/retail/rendering/terrain-lighting.md#rejected-readings). It does keep the ramp's
+	/// brightness: row 0 stays near 0.36 rather than black, and the top rows brighten past 1.</para>
+	/// </summary>
+	public float[] RgbShadeScale { get; private init; } = [];
+
+	/// <summary>
 	/// Builds the table for a theater, or returns null without a ramp or a palette — in which case a
 	/// textured surface falls back to its expanded colour and the renderer's own light term.
 	/// </summary>
@@ -141,6 +152,33 @@ public sealed class PaletteRampTable {
 		return new PaletteRampTable(pixels, shadeRows, slices) {
 			UnlitRow = ramp.RowFor(ShadeRamp.UnlitShade),
 			GroundRow = groundFillShade is { } groundShade ? ramp.RowFor(groundShade) : 0,
+			RgbShadeScale = MeasureRgbShadeScale(pixels, shadeRows, slices),
 		};
+	}
+
+	/// <summary>
+	/// Mean luminance of each slice-0 shade row over the palette straight through, which is the
+	/// table's last row.
+	/// </summary>
+	private static float[] MeasureRgbShadeScale(byte[] pixels, int shadeRows, int slices) {
+		var scale = new float[shadeRows];
+		int identityRow = shadeRows * slices;
+		for (int row = 0; row < shadeRows; row++) {
+			double source = 0;
+			double shaded = 0;
+			for (int index = 0; index < Width; index++) {
+				source += Luma(pixels, identityRow, index);
+				shaded += Luma(pixels, row, index);
+			}
+
+			scale[row] = source > 1.0 ? (float)(shaded / source) : 1f;
+		}
+
+		return scale;
+	}
+
+	private static double Luma(byte[] pixels, int row, int index) {
+		int at = (row * Width + index) * 4;
+		return 0.30 * pixels[at] + 0.59 * pixels[at + 1] + 0.11 * pixels[at + 2];
 	}
 }

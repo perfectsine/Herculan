@@ -47,6 +47,8 @@ tweak.enhanced_terrain.display_name  Verbessertes Gelände
 tweak.enhanced_terrain.description   Zeichnet den Boden mit höher aufgelösten Farbtexturen, weich gefiltert. Diese Version liefert Ersatzbilder in ENHANCED\terrain neben der ausführbaren Datei. Fehlt das Paket in der Version, wird ein Ordner gleichen Namens in der Installation verwendet. Ohne beides wird der ursprüngliche Boden vergrößert. Die Form des Geländes und der Einsatz bleiben unverändert.
 tweak.enhanced_hercs.display_name  Verbesserte HERCs
 tweak.enhanced_hercs.description   Zeichnet einen HERC aus einem neu vernetzten Modell, wenn eines in ENHANCED\hercs neben der ausführbaren Datei oder in der Installation liegt. Fehlt das Modell, wird das Originalnetz gezeichnet. Aufhängepunkte, Schaden und der Einsatz bleiben unverändert.
+tweak.enhanced_structures.display_name  Verbesserte Bauwerke
+tweak.enhanced_structures.description   Zeichnet Basen und Bauwerksfahrzeuge mit höher aufgelösten Farbtexturen, weich gefiltert. Diese Version liefert Ersatzbilder in ENHANCED\structures neben der ausführbaren Datei. Fehlt das Paket in der Version, wird ein Ordner gleichen Namens in der Installation verwendet. Ohne beides werden die ursprünglichen Bauwerkstexturen vergrößert. Gitterausschnitte bleiben Löcher. Der Einsatz bleibt unverändert.
 tweak.terrain_flora.display_name  Geländeflora
 tweak.terrain_flora.description   Streut Pflanzen über offenes Gelände, passend zum Theater. Das Originalspiel zeichnet keine. Landeplätze, Straßen, steile Flächen und der Boden um Bauwerke bleiben frei. Ersatzkarten können in ENHANCED\flora neben der ausführbaren Datei oder in der Installation liegen. Der Einsatz selbst bleibt unverändert.
 tweak.extended_terrain_distance.display_name  Erweiterte Geländedistanz

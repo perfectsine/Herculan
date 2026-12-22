@@ -47,6 +47,8 @@ tweak.enhanced_terrain.display_name  Enhanced terrain
 tweak.enhanced_terrain.description   Draw the ground from higher-resolution colour textures, filtered smoothly. This build ships replacement pictures in ENHANCED\terrain beside the executable. If the build has no pack, a folder of the same name under the install is used. Without either, the original ground is enlarged. The land's shape and the mission stay as they are.
 tweak.enhanced_hercs.display_name  Enhanced HERCs
 tweak.enhanced_hercs.description   Draw a HERC from a remeshed model when one is present in ENHANCED\hercs beside the executable or under the install. A missing remesh falls back to the original mesh. Hardpoints, damage and the mission stay as they are.
+tweak.enhanced_structures.display_name  Enhanced structures
+tweak.enhanced_structures.description   Draw bases and structure vehicles from higher-resolution colour textures, filtered smoothly. This build ships replacement pictures in ENHANCED\structures beside the executable. If the build has no pack, a folder of the same name under the install is used. Without either, the original structure textures are enlarged. Lattice cutouts stay holes. The mission stays as it is.
 tweak.terrain_flora.display_name  Terrain flora
 tweak.terrain_flora.description   Scatter plants over open ground, matching the theater. Retail draws none. Pads, roads, steep faces and the ground around structures stay clear. Replacement cards can be placed in ENHANCED\flora beside the executable or under the install. The mission itself stays as it is.
 tweak.extended_terrain_distance.display_name  Extended terrain distance

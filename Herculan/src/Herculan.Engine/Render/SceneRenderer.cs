@@ -127,15 +127,16 @@ public sealed class SceneItem {
 
 	/// <summary>
 	/// Whether <see cref="TextureHandle"/> holds RGB rather than palette indices. Enhanced terrain
-	/// sets this so the shader lights the sampled colour from the baked shade byte instead of
-	/// looking the index up in the theater ramp. Every other item leaves it false.
+	/// and enhanced structures set this so the shader lights the sampled colour from the theater
+	/// ramp's row brightness instead of looking an index up in that ramp. Every other item leaves
+	/// it false.
 	/// </summary>
 	public bool RgbTexture { get; set; }
 
 	/// <summary>
-	/// Whether this item is a remeshed HERC: RGB albedo, sun plus a small ambient, retail fog.
-	/// Vanilla palette shading stays on every other surface. See
-	/// <c>Herculan.Es2.Render.EnhancedHercs</c>.
+	/// Whether this item is a remeshed HERC: RGB albedo lit from the same face shade and theater
+	/// ramp brightness as a vanilla textured face, then retail fog. Vanilla palette shading stays
+	/// on every other surface. See <c>Herculan.Es2.Render.EnhancedHercs</c>.
 	/// </summary>
 	public bool EnhancedMesh { get; set; }
 
@@ -304,6 +305,8 @@ public sealed class SceneRenderer : IDisposable {
 	private int _paletteRampShadeRows;
 	private int _paletteRampUnlitRow;
 	private int _paletteRampGroundRow;
+	private float[]? _rgbShadeScale;
+	private float[]? _impactRgbShadeScale;
 	private int _depthSlices;
 	private int _shadeRampRows;
 	private int _shadeRampGouraudRow;
@@ -470,6 +473,7 @@ public sealed class SceneRenderer : IDisposable {
 		_paletteRampShadeRows = table?.ShadeRows ?? 0;
 		_paletteRampUnlitRow = table?.UnlitRow ?? 0;
 		_paletteRampGroundRow = table?.GroundRow ?? 0;
+		_rgbShadeScale = table?.RgbShadeScale;
 		_depthSlices = table?.DepthSlices ?? _depthSlices;
 	}
 
@@ -540,6 +544,7 @@ public sealed class SceneRenderer : IDisposable {
 			&& paletteRamp.GroundRow == _paletteRampGroundRow
 			? new GpuTexture(_gl, paletteRamp.Pixels, PaletteRampTable.Width, paletteRamp.Height)
 			: null;
+		_impactRgbShadeScale = _impactPaletteRampTexture != null ? paletteRamp?.RgbShadeScale : null;
 	}
 
 	/// <summary>
@@ -860,6 +865,18 @@ public sealed class SceneRenderer : IDisposable {
 			_shader.SetFloat("uPaletteRampGroundRow", _paletteRampGroundRow);
 		} else {
 			_shader.SetInt("uPaletteRampEnabled", 0);
+		}
+
+		// Enhanced RGB surfaces have no palette index, so they take this row brightness instead of
+		// the indexed lookup. The impact flash swaps the palette and therefore the scales with it.
+		var rgbShadeScale = ImpactPaletteActive && _impactRgbShadeScale != null
+			? _impactRgbShadeScale
+			: _rgbShadeScale;
+		if (rgbShadeScale is { Length: > 0 }) {
+			_shader.SetFloats("uRgbShadeScale", rgbShadeScale.AsSpan(0, Math.Min(rgbShadeScale.Length, 32)));
+			_shader.SetInt("uRgbShadeScaleEnabled", 1);
+		} else {
+			_shader.SetInt("uRgbShadeScaleEnabled", 0);
 		}
 
 		// The live palette both tables' indices are shown through, when the game has set one (SetLivePalette). Its unit

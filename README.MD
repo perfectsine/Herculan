@@ -4,7 +4,7 @@
 
 HercWorks Engine is a modified build of the unofficial [HERCULAN](https://github.com/kevinfoley/Herculan) engine and modding toolkit for _[Metaltech: Earthsiege](https://en.wikipedia.org/wiki/Metaltech:_Earthsiege)_ (ES1) and _[Earthsiege 2](https://en.wikipedia.org/wiki/Earthsiege_2)_ (ES2), the classic mech simulator games developed by Dynamix and published by Sierra in 1994 and 1996. The source code for these games has never been released, so everything here was constructed through reverse engineering. This repository is not the official HERCULAN project.
 
-This fork supports **Earthsiege 2 LAN multiplayer** and **enhanced graphics**: higher-resolution terrain textures, remeshed HERC models, and replacement texture packs. The graphics pack ships with the engine.
+This fork supports **Earthsiege 2 LAN multiplayer** and **enhanced graphics**: higher-resolution terrain and structure textures, remeshed HERC models, and replacement texture packs. The graphics pack ships with the engine.
 
 The project has two major components:
 
@@ -33,7 +33,7 @@ HercWorks Engine is a cross-platform reimplementation of the engine used in _Ear
     - Custom WinHelp (.HLP) parser; view the original "On-line manual" interactively in your browser.
     - A Mission Editor (currently in beta).
     - LAN co-op for up to four players. Joiners fly the host's squadmates.
-    - Enhanced terrain textures and remeshed HERC models, with the replacement pack included in the build.
+    - Enhanced terrain and structure textures and remeshed HERC models, with the replacement pack included in the build.
 
 ### Screenshots
 
@@ -140,6 +140,7 @@ These Earthsiege 2 tweaks are on by default. The simulation stays the same. Turn
 
 - **Enhanced terrain** draws the ground from higher-resolution colour textures. The build ships replacement frames in `ENHANCED\terrain\<bank>\` beside the executable, one folder per theater bank, as numbered PNG frames. If the build has no pack, a folder of the same name under the Earthsiege 2 install is used. Without either, the original ground is enlarged.
 - **Enhanced HERCs** draws a chassis from a remeshed glTF. The build ships each chassis in `ENHANCED\hercs\<NAME>\` as `<NAME>.gltf`, with its `.bin` and `.png` beside it. A missing remesh falls back to the original mesh. Hardpoints and damage cells stay as they are. Fitted weapons keep the original palette shading.
+- **Enhanced structures** draws bases and structure vehicles from higher-resolution colour textures. The build ships replacement frames in `ENHANCED\structures\<bank>\` beside the executable, one folder per structure bank (`BASETEX`, `VEHTEX`, `RAZORTEX`), as numbered PNG frames. If the build has no pack, a folder of the same name under the Earthsiege 2 install is used. Without either, the original structure textures are enlarged. Lattice cutouts stay holes.
 - **Terrain flora** scatters plants over open ground. Optional replacement cards go in `ENHANCED\flora\<bank>\` beside the executable, or under the install if the build has none.
 - **Extended terrain distance** draws and fogs the ground half again as far as the TERRAIN DISTANCE setting.
 
@@ -153,7 +154,7 @@ Version 1.10 of _Earthsiege 2_ supports French and German in-game (though some v
 
 ### What this fork supports
 
-This fork keeps the original games playable and adds Earthsiege 2 LAN multiplayer plus enhanced graphics: remeshed HERC models, higher-resolution terrain textures, and the replacement pack that ships with the engine. See [LAN co-op](#lan-co-op) and [Enhanced graphics and textures](#enhanced-graphics-and-textures).
+This fork keeps the original games playable and adds Earthsiege 2 LAN multiplayer plus enhanced graphics: remeshed HERC models, higher-resolution terrain and structure textures, and the replacement pack that ships with the engine. See [LAN co-op](#lan-co-op) and [Enhanced graphics and textures](#enhanced-graphics-and-textures).
 
 ## HercWorks CSharp
 
