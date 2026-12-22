@@ -29,8 +29,11 @@ public static class HitTests {
 		// The mission difficulty scales both damage figures before anything is tested, which is where
 		// the original puts it too. A shot with no attacker has no side to scale by and is left alone
 		// — the original's own gate, and what keeps a flyer's airframe contacts out of it.
+		// Landskimmer difficulty tactics then scale a Cybrid flyer's guns and missiles again; that
+		// second factor is HERCULAN's own and is 1024 when the tweak is off.
 		if (shot.Owner is { } attacker) {
 			shot.ApplyDifficultyScale(world.DamageScaleFor(attacker.Side));
+			shot.ApplyDifficultyScale(Ai.FlyerDifficultyProfile.DamageScaleFor(world, attacker));
 		}
 
 		bool hit = RaycastTerrain(world, shot);

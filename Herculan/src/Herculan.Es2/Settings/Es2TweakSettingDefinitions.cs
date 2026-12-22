@@ -213,6 +213,19 @@ public static class Es2TweakSettingDefinitions {
 	public static readonly TweakSettingDefinition<bool> FlyerIgnoresPlayerThrottle = new("tweak.flyer_ignores_player_throttle", TweakCategory.AI, defaultValue: false, recommendedValue: true);
 
 	/// <summary>
+	/// Cybrid Landskimmers use difficulty tactics. Off, every difficulty keeps the retail flyer AI
+	/// and retail flyer damage. On, Rookie stays that retail logic, and Regular, Veteran and Elite
+	/// search for squad HERCs, break onto a known one, hold that lock, fire guns with a missile,
+	/// aim those shots at the target, fight back, hunt after a named target, and — from Veteran —
+	/// change speed, split attack passes, fire through the pass, and hit harder. Elite also pulls
+	/// nearby Cybrid groups into the fight. Flyer gun and missile damage rise with difficulty on
+	/// top of the retail Cybrid damage scale.
+	/// This is HERCULAN's own path.
+	/// See <see cref="Sim.Ai.FlyerDifficultyProfile"/>.
+	/// </summary>
+	public static readonly TweakSettingDefinition<bool> LandskimmerDifficultyTactics = new("tweak.landskimmer_difficulty_tactics", TweakCategory.AI, defaultValue: false, recommendedValue: true);
+
+	/// <summary>
 	/// In <c>C2_05</c>, once the Raptor II prototype is brought home, the Cybrid Stingray hunting it leaves its corner
 	/// of the map and walks straight at the prototype. Retail's never leaves its corner, and the mission cannot be won
 	/// until the player finds it and puts it out of the fight. See <see cref="Sim.StrandedStingrayFix"/>.
@@ -362,7 +375,7 @@ public static class Es2TweakSettingDefinitions {
 		PreserveSoundPosition, CriticalDamageMessage, ShowSquadmateNumber, HddWeaponIconsOnTop, EverySquadmateReply, FixComputerMessagePreference,
 		FixDefendPositionOrder, FixWeaponDamageRecords,
 		ChargeBarPowerLevel, FlashThroughSecondHit, ShowAltitudeTape, DropPodSoundFromPod, FixRepairDiagramSides,
-		FixTerrainHitPoint, FlyerIgnoresPlayerThrottle, StrandedStingrayClosesIn, GuardHoldsUntilDestroyed, SquadmatesJoinFight, FixAiBugs, FixGunsightDrag, FixRaptorIIPerspective, ResetCountersOnReplay, SquadmateClearOfTransport, FailWhileEngaged,
+		FixTerrainHitPoint, FlyerIgnoresPlayerThrottle, LandskimmerDifficultyTactics, StrandedStingrayClosesIn, GuardHoldsUntilDestroyed, SquadmatesJoinFight, FixAiBugs, FixGunsightDrag, FixRaptorIIPerspective, ResetCountersOnReplay, SquadmateClearOfTransport, FailWhileEngaged,
 		AutoFillSaveName, AutoSaveSlot10, ClearerSquadOrders, PlayLastMusicTrack, ShuffleMissionMusic, ChangePbwBeamHue, PerPixelDepthSorting,
 		EnhancedTerrain, EnhancedHercs, TerrainFlora, ExtendedTerrainDistance,
 	};

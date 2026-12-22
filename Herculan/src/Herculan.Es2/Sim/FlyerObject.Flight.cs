@@ -18,11 +18,13 @@ public sealed partial class FlyerObject : IFlightBody {
 	private const int InitialAirSpeed = 1000;
 
 	/// <summary>
-	/// <c>flyer+0x261</c>'s literal, on the model's ±0x400 throttle scale. <b>Nothing a Cybrid flyer
-	/// decides moves its throttle.</b> The control law leaves the command array's throttle element zero
-	/// on every call, and <c>Flyer_FormationThrottle</c> (<c>00422260</c>)'s accumulator at
-	/// <c>flyer+0x21c</c> is never handed to the model. Only the player's own controls can overwrite
-	/// it — see <see cref="ApplyFlightCommand"/>.
+	/// <c>flyer+0x261</c>'s literal, on the model's ±0x400 throttle scale. Retail Cybrid flyer AI
+	/// never moves this: the control law leaves the command array's throttle element zero, and
+	/// <c>Flyer_FormationThrottle</c> (<c>00422260</c>)'s accumulator at <c>flyer+0x21c</c> is never
+	/// handed to the model. Only the player's own controls can overwrite it — see
+	/// <see cref="ApplyFlightCommand"/>. With
+	/// <see cref="Es2TweakSettingDefinitions.LandskimmerDifficultyTactics"/> on at Veteran or Elite,
+	/// the flyer AI writes a throttle axis of its own. That path is HERCULAN's.
 	/// </summary>
 	private const short InitialThrottle = 0x200;
 
@@ -118,6 +120,9 @@ public sealed partial class FlyerObject : IFlightBody {
 
 	/// <summary>Airspeed — <c>flyer+0x247</c>, the Y of the body-frame velocity.</summary>
 	public int AirSpeed => _flight.BodyVelocity.Y;
+
+	/// <summary>The flight model's throttle setting, ±<c>0x400</c>.</summary>
+	public short Throttle => _flight.Throttle;
 
 	/// <summary>
 	/// The world velocity the move adds to the position — <c>flyer+0x24f</c>. A <b>per-tick step</b>,
@@ -342,14 +347,17 @@ public sealed partial class FlyerObject : IFlightBody {
 
 	/// <summary>
 	/// The five-element command array the flyer's control law fills and hands to the flight model —
-	/// the original's own <c>int[5]</c> on <c>Flyer_SteerAndFly</c> (<c>004222fc</c>)'s stack. The throttle element is never
-	/// written; see <see cref="InitialThrottle"/>.
+	/// the original's own <c>int[5]</c> on <c>Flyer_SteerAndFly</c> (<c>004222fc</c>)'s stack. Retail
+	/// never writes the throttle element; see <see cref="InitialThrottle"/>.
 	/// </summary>
 	private struct FlightCommand {
 		public int Aileron;
 		public int Elevator;
 		public int Rudder;
 		public int GroundHeight;
+
+		/// <summary>The throttle axis. Retail flyer AI always leaves this at 0.</summary>
+		public int Throttle;
 
 		/// <summary>Whether the model reads the throttle element as a lever; see <see cref="ApplyFlightCommand"/>.</summary>
 		public bool AnalogueThrottle;
@@ -372,12 +380,14 @@ public sealed partial class FlyerObject : IFlightBody {
 	/// commands are softened quadratically and only a large one reaches full deflection, which is
 	/// what keeps an AI aircraft from sawing its controls back and forth.
 	///
-	/// <para>The throttle axis is passed as zero. The model's lever test is the player's
+	/// <para>Retail passes the throttle axis as zero. The model's lever test is the player's
 	/// (<see cref="SimWorld.FlightThrottleIsLever"/>): when it holds, the zero axis is read as a lever at
 	/// its centre and the throttle set to 0, so a SKIMMER cruises at 750 rather than the 875 that
 	/// <see cref="InitialThrottle"/> asks for. <see cref="Es2TweakSettingDefinitions.FlyerIgnoresPlayerThrottle"/>
 	/// refuses the lever branch, leaving 875 whatever the player's controls
-	/// (docs/retail/simulation/ai-flyers.md, "A flyer cannot change speed").</para>
+	/// (docs/retail/simulation/ai-flyers.md, "A flyer cannot change speed"). Veteran and Elite
+	/// Landskimmer difficulty tactics force the rate branch and write a throttle axis, so those
+	/// aircraft can change speed even when the player has a lever bound.</para>
 	/// </summary>
 	private void ApplyFlightCommand(ref FlightCommand command) {
 		if (Flight is not { } flight) {
@@ -388,7 +398,7 @@ public sealed partial class FlyerObject : IFlightBody {
 			aileron: (short)SquareCommand(command.Aileron),
 			elevator: (short)SquareCommand(command.Elevator),
 			rudder: (short)command.Rudder,
-			throttleAxis: 0,
+			throttleAxis: (short)command.Throttle,
 			groundHeight: command.GroundHeight,
 			analogueThrottle: command.AnalogueThrottle);
 	}
@@ -434,10 +444,13 @@ public sealed partial class FlyerObject : IFlightBody {
 		bank += (short)SimMath.Q16Multiply(_flight.BankTurnRate, BankRateGain);
 		bank += (short)SimMath.Q16Multiply(_flight.RollRate, RollRateDamping);
 
+		bool difficultyThrottle = Ai.FlyerDifficultyProfile.For(world).AllowThrottle;
 		var command = new FlightCommand {
 			Elevator = elevator,
 			GroundHeight = world.GroundHeightAt(Position),
-			AnalogueThrottle = world.FlightThrottleIsLever
+			Throttle = difficultyThrottle ? _throttleCommand : 0,
+			AnalogueThrottle = !difficultyThrottle
+				&& world.FlightThrottleIsLever
 				&& !world.Tweaks.GetSettingValue(Es2TweakSettingDefinitions.FlyerIgnoresPlayerThrottle)
 		};
 

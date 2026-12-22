@@ -159,6 +159,23 @@ public sealed partial class FlyerObject : SimObject {
 	/// <summary>Per-component health, or null for a type the install ships no <c>.DMG</c> for.</summary>
 	public ComponentDamage? Damage => _damage;
 
+	/// <summary>
+	/// A Regular-or-better Landskimmer remembers who just hit it, so the next think can fight back.
+	/// Retail flyers only share the contact. This is HERCULAN's own path.
+	/// </summary>
+	public override void OnTakingFire(SimWorld world, SimObject attacker, short damage) {
+		base.OnTakingFire(world, attacker, damage);
+
+		if (Ai.FlyerDifficultyProfile.For(world).FightBack
+				&& attacker is MechObject or FlyerObject
+				&& attacker.Side != Side && !attacker.OutOfAction) {
+			FightBackThreat = attacker;
+		}
+	}
+
+	/// <summary>The last attacker a difficulty-tactics flyer will fight back against.</summary>
+	internal SimObject? FightBackThreat { get; set; }
+
 	/// <inheritdoc />
 	public override int OverallDamage => _damage?.OverallDamage ?? 0;
 

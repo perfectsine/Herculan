@@ -503,6 +503,31 @@ public partial class MechObject {
 	}
 
 	/// <summary>
+	/// Pulls this Cybrid HERC off its mission order and into a fight an Elite Landskimmer has
+	/// started. Sleeping machines, the player, and the player's squad are left alone. This is
+	/// HERCULAN's own path, used only when
+	/// <see cref="Settings.Es2TweakSettingDefinitions.LandskimmerDifficultyTactics"/> is on at Elite.
+	/// </summary>
+	/// <param name="world">The world.</param>
+	/// <param name="target">The human the flight is attacking.</param>
+	internal void JoinFlyerFight(SimWorld world, SimObject target) {
+		if (LocallyPiloted || Neutralised || Side != World.MissionSide.Cybrid
+				|| Group is { LedByPlayer: true }
+				|| Behaviour.State == BehaviourState.Sleeping
+				|| target.Destroyed || target.OutOfAction) {
+			return;
+		}
+
+		if (ReferenceEquals(Target, target) && Behaviour.State is { Committed: true }) {
+			return;
+		}
+
+		Target = target;
+		_targetHandedOver = true;
+		CombatReassess(world);
+	}
+
+	/// <summary>
 	/// <c>Mech_AiEngageOrderedTarget</c> (<c>0041c0f4</c>) — installs a target and the state that goes
 	/// with it: a HERC hands the choice to the combat reassess, anything else takes its own state
 	/// directly.
