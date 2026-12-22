@@ -31,8 +31,11 @@ public class MechLocomotionTests {
 		"DIABLO", "CERBERUS", "HYPERION", "ACHILLES", "SCARAB", "STINGRAY", "MONGOOSE",
 		"HEADHUNT", "MIRIMAC", "RAMSES");
 
-	private const int SettleTicks = 500;
-	private const int MeasureTicks = 500;
+	private const int SettleTicks = 500 * SimWorld.TicksPerSecond / SimWorld.LegacyTicksPerSecond;
+	private const int MeasureTicks = 500 * SimWorld.TicksPerSecond / SimWorld.LegacyTicksPerSecond;
+
+	private static int LiveTicks(int legacyTicks) =>
+		legacyTicks * SimWorld.TicksPerSecond / SimWorld.LegacyTicksPerSecond;
 
 	[Theory]
 	[MemberData(nameof(Hercs))]
@@ -90,7 +93,7 @@ public class MechLocomotionTests {
 		int previous = mech.Heading;
 		var startPosition = mech.Position;
 
-		for (int i = 0; i < 250; i++) {
+		for (int i = 0; i < LiveTicks(250); i++) {
 			mech.Controls = stick;
 			world.Tick();
 			turned += BinaryAngle.Delta(previous, mech.Heading);
@@ -146,7 +149,7 @@ public class MechLocomotionTests {
 		var world = FlatWorld(mech);
 
 		int resting = mech.EyePosition.Z - mech.Position.Z;
-		for (int i = 0; i < 100; i++) {
+		for (int i = 0; i < LiveTicks(100); i++) {
 			mech.Controls = MechControls.Neutral;
 			world.Tick();
 		}
@@ -185,12 +188,12 @@ public class MechLocomotionTests {
 
 		var world = FlatWorld(mech);
 
-		for (int i = 0; i < 20; i++) {
+		for (int i = 0; i < LiveTicks(20); i++) {
 			mech.Controls = new MechControls(0, -MechControls.AxisFull);
 			world.Tick();
 		}
 
-		for (int i = 0; i < 20; i++) {
+		for (int i = 0; i < LiveTicks(20); i++) {
 			mech.Controls = new MechControls(0, MechControls.AxisFull);
 			world.Tick();
 		}
@@ -250,7 +253,7 @@ public class MechLocomotionTests {
 
 		var world = FlatWorld(mech);
 
-		for (int i = 0; i < 10; i++) {
+		for (int i = 0; i < LiveTicks(10); i++) {
 			mech.Controls = new MechControls(0, -MechControls.AxisFull);
 			world.Tick();
 		}
@@ -259,16 +262,17 @@ public class MechLocomotionTests {
 		Assert.True(mech.Speed > 0);
 
 		// Releasing the axis leaves the setting where it is — "once the throttle is set, it stays set".
-		for (int i = 0; i < 10; i++) {
+		for (int i = 0; i < LiveTicks(10); i++) {
 			mech.Controls = MechControls.Neutral;
 			world.Tick();
 		}
 
 		Assert.Equal(0x400, mech.Throttle);
 
-		// Backing it off runs it back down through the one-tick pause at zero.
+		// Backing it off runs it back down through the pause at zero. At 60 Hz that pause can last
+		// more than one live tick, because the 25 Hz throttle step is distributed.
 		int atZero = 0;
-		for (int i = 0; i < 10; i++) {
+		for (int i = 0; i < LiveTicks(10); i++) {
 			mech.Controls = new MechControls(0, MechControls.AxisFull);
 			world.Tick();
 			if (mech.Throttle == 0) {
@@ -276,7 +280,7 @@ public class MechLocomotionTests {
 			}
 		}
 
-		Assert.Equal(1, atZero);
+		Assert.True(atZero >= 1, "the throttle never paused at zero");
 		Assert.True(mech.Throttle < 0);
 	}
 
@@ -289,7 +293,7 @@ public class MechLocomotionTests {
 		var world = FlatWorld(mech);
 		var start = mech.Position;
 
-		for (int i = 0; i < 200; i++) {
+		for (int i = 0; i < LiveTicks(200); i++) {
 			mech.Controls = MechControls.Neutral;
 			world.Tick();
 		}
@@ -351,9 +355,9 @@ public class MechLocomotionTests {
 		int previous = 0;
 		int previousRate = 0;
 		bool rateFell = false;
-		for (int i = 0; i < 400; i++) {
-			// One throttle step every fourth tick, held otherwise, up to under a third of the range.
-			short axis = i % 4 == 0 && mech.Throttle < 0x140 ? (short)-0x10 : (short)0;
+		for (int i = 0; i < LiveTicks(400); i++) {
+			// One throttle step every fourth legacy tick, held otherwise, up to under a third of the range.
+			short axis = i % LiveTicks(4) == 0 && mech.Throttle < 0x140 ? (short)-0x10 : (short)0;
 			mech.Controls = new MechControls(0, axis);
 			world.Tick();
 

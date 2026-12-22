@@ -170,11 +170,12 @@ public sealed partial class MechObject {
 	/// One cockpit tick of the turret from the current controls, without moving or firing. A joiner
 	/// does not tick the sim, so the snapshot alone would leave the guns a packet behind the stick.
 	/// The torso rates integrate through <see cref="SimClock.TickDelta"/>, which only a world tick
-	/// publishes, so this publishes the vanilla timestep first. This is HERCULAN's own path.
+	/// publishes, so this publishes the live 60 Hz cadence delta first. This is HERCULAN's own path.
 	/// </summary>
 	/// <param name="world">The world whose tweaks the torso seek reads.</param>
 	internal void PresentLocalTorso(SimWorld world) {
-		SimClock.TickDelta = SimWorld.TickDelta;
+		SimClock.HzForPresentation();
+		SimClock.TickDelta = SimCadence.Delta(world.TickCount);
 		TorsoTick(world);
 		ApplyNetworkAnimation(Thread?.Capture());
 	}

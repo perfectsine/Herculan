@@ -337,7 +337,7 @@ public sealed partial class MechObject : IFlightBody {
 		// The kick lands on the attitude this tick, not through the flight model's integrator — the
 		// airframe is pushed, and the rate it was pushed with is left standing for the flight model
 		// to damp out over the ticks that follow.
-		Roll = (short)(Roll + RollRate);
+		Roll = (short)(Roll + SimClock.BudgetSigned(RollRate));
 		_rotationValid = false;
 
 		ApplyContactDamage(world, (short)component, damage,
@@ -367,7 +367,7 @@ public sealed partial class MechObject : IFlightBody {
 		}
 
 		RollRate = (short)(RollRate + rollAway * NacelleRollKick);
-		Roll = (short)(Roll + RollRate);
+		Roll = (short)(Roll + SimClock.BudgetSigned(RollRate));
 		_rotationValid = false;
 
 		ApplyContactDamage(world, (short)component, HeavyObjectDamage, reported);
@@ -408,7 +408,7 @@ public sealed partial class MechObject : IFlightBody {
 			damage = HeavyObjectDamage;
 		}
 
-		Pitch = (short)(Pitch + PitchRate);
+		Pitch = (short)(Pitch + SimClock.BudgetSigned(PitchRate));
 		_rotationValid = false;
 
 		var contact = inGround ? new Vec3i(point.X, point.Y, ground) : point;
@@ -447,7 +447,7 @@ public sealed partial class MechObject : IFlightBody {
 		}
 
 		PitchRate = (short)(PitchRate + SimMath.Q10Multiply(LookAheadPitchGain, ground - point.Z));
-		Pitch = (short)(Pitch + PitchRate);
+		Pitch = (short)(Pitch + SimClock.BudgetSigned(PitchRate));
 		_rotationValid = false;
 	}
 

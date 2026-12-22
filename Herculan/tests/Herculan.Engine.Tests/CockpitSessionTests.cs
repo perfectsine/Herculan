@@ -24,7 +24,7 @@ namespace Herculan.Engine.Tests;
 /// </summary>
 [Collection(SimTimestepCollection.Name)]
 public class CockpitSessionTests {
-	private const string Digest = "B5676130E6233A4C2C5A1385CBB842344C04A13896FF7A4B9AD6B22B5E5F75AB";
+	private const string Digest = "61F5A4B0DCF3991968FAE709673EDF11A280E212C99D5CA9F96D8E76E2413388";
 
 	[Fact]
 	public void TheScriptedSessionMatchesItsDigest() {

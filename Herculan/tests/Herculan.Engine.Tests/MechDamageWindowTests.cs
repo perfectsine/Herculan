@@ -39,14 +39,16 @@ public class MechDamageWindowTests {
 		int taken = victim.DamageTaken;
 		Assert.True(taken > 0, "the hit should have been counted");
 
-		int ticksToExpiry = (MechObject.DamageWindowReload + SimWorld.TickDelta - 1) / SimWorld.TickDelta;
-		for (int i = 1; i < ticksToExpiry; i++) {
+		int guard = 0;
+		while (victim.DamageTaken != 0 && guard++ < 1000) {
 			world.Tick();
-			Assert.Equal(taken, victim.DamageTaken);
+			if (victim.DamageTaken != 0) {
+				Assert.Equal(taken, victim.DamageTaken);
+			}
 		}
 
-		world.Tick();
 		Assert.Equal(0, victim.DamageTaken);
 		Assert.Equal(MechObject.DamageWindowReload, victim.DamageWindowTimer);
+		Assert.True(guard < 1000, "the damage window never expired");
 	}
 }

@@ -549,6 +549,7 @@ public static class WorldSnapshot {
 		writer.Write(state.Rate);
 		writer.Write(state.Flags);
 		writer.Write(state.FrameAccumulatorFraction);
+		writer.Write(state.AdvanceRemainder);
 	}
 
 	private static AnimationThread.State? ReadThread(BinaryReader reader) {
@@ -592,7 +593,7 @@ public static class WorldSnapshot {
 			targetSequence, targetFrame, targetFlags, frameAccumulator, frameDuration,
 			hasGroundMotion, groundX, groundY, groundZ,
 			groundRotationX, groundRotationY, groundRotationZ, root,
-			reader.ReadInt16(), reader.ReadInt32(), reader.ReadInt32());
+			reader.ReadInt16(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
 	}
 
 	private static WorldMountState[] ReadMounts(BinaryReader reader) {

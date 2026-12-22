@@ -5,49 +5,51 @@ using Xunit;
 namespace Herculan.Engine.Tests;
 
 /// <summary>
-/// Covers <see cref="SimClock.ScalePerTickStep"/>, the engine's one deliberate departure from
-/// DBSIM's locomotion timing: the accel/decel constants are raw per-tick steps in the original and
-/// are rescaled by tick length here, so that a HERC's acceleration and turn ramp depend on elapsed
-/// time rather than on <see cref="SimWorld.TicksPerSecond"/>.
+/// Covers <see cref="SimClock.Budget"/>, the live replacement for the old per-tick scale: a 25 Hz
+/// constant is distributed across the 60 Hz tick so a second still sums to the original total.
 ///
-/// <para>These tests write <see cref="SimClock.TickDelta"/>, which is global sim state that
-/// <see cref="SimWorld.Tick"/> also writes — hence the shared collection with the other tests that
-/// run a world, so they never interleave.</para>
+/// <para>These tests write <see cref="SimClock"/> statics, which <see cref="SimWorld.Tick"/> also
+/// writes — hence the shared collection with the other tests that run a world, so they never
+/// interleave.</para>
 /// </summary>
 [Collection(SimTimestepCollection.Name)]
 public class SimMathTests {
 	[Fact]
-	public void ScalePerTickStepIsExactAtTheVanillaTick() {
-		WithTickDelta(SimClock.VanillaTickDelta, () => Assert.Equal(3000, SimClock.ScalePerTickStep(3000)));
+	public void BudgetIsExactAtTheVanillaRate() {
+		SimClock.BeginExternalStep(SimClock.VanillaTickDelta);
+		SimClock.PerTickStepsScaled = true;
+		Assert.Equal(3000, SimClock.ScalePerTickStep(3000));
+		Assert.Equal(3000, SimClock.Budget(3000));
 	}
 
 	[Fact]
-	public void ScalePerTickStepTracksTheTickLength() {
-		// Twice the tick length covers twice the ramp.
-		WithTickDelta((short)(SimClock.VanillaTickDelta * 2), () => Assert.Equal(6000, SimClock.ScalePerTickStep(3000)));
-	}
+	public void BudgetDistributesALiveSecond() {
+		int sum = 0;
+		SimClock.PerTickStepsScaled = true;
+		for (int step = 0; step < SimCadence.LiveHz; step++) {
+			SimClock.BeginLiveStep(step);
+			sum += SimClock.Budget(5);
+		}
 
-	/// <summary>
-	/// A tick of 40 against the vanilla 81 covers a little under half the ramp, truncated: 6 × 40 / 81
-	/// is 2.96 and 200 × 40 / 81 is 98.8, which rounding would carry up to 3 and 99.
-	/// </summary>
-	[Theory]
-	[InlineData(6, 2)]
-	[InlineData(200, 98)]
-	public void ScalePerTickStepTruncatesAShorterTick(int step, int expected) {
-		WithTickDelta(40, () => Assert.Equal(expected, SimClock.ScalePerTickStep((short)step)));
+		Assert.Equal(5 * SimCadence.LegacyHz, sum);
 	}
 
 	[Fact]
-	public void ScalePerTickStepNeverStallsARamp() {
-		// A tick short enough to round a small step away pins it to 1 rather than to zero, so the
-		// ramp still makes progress. This is the quantization floor, not an intended rate.
-		WithTickDelta(8, () => Assert.Equal(1, SimClock.ScalePerTickStep(1)));
+	public void BudgetLeavesNonPositiveStepsAlone() {
+		SimClock.BeginLiveStep(0);
+		Assert.Equal(0, SimClock.ScalePerTickStep(0));
+		Assert.Equal(0, SimClock.Budget(0));
 	}
 
 	[Fact]
-	public void ScalePerTickStepLeavesNonPositiveStepsAlone() {
-		WithTickDelta(8, () => Assert.Equal(0, SimClock.ScalePerTickStep(0)));
+	public void BudgetIsOffWhenPerTickStepsAreUnscaled() {
+		SimClock.BeginLiveStep(0);
+		SimClock.PerTickStepsScaled = false;
+		try {
+			Assert.Equal(5, SimClock.Budget(5));
+		} finally {
+			SimClock.PerTickStepsScaled = true;
+		}
 	}
 
 	/// <summary>
@@ -89,16 +91,6 @@ public class SimMathTests {
 	[InlineData(-1, 0x20000, -1)] // −0.5
 	public void Q16DivideRoundedRoundsTheMagnitude(int a, int b, int expected) {
 		Assert.Equal(expected, SimMath.Q16DivideRounded(a, b));
-	}
-
-	private static void WithTickDelta(short delta, System.Action body) {
-		short previous = SimClock.TickDelta;
-		SimClock.TickDelta = delta;
-		try {
-			body();
-		} finally {
-			SimClock.TickDelta = previous;
-		}
 	}
 }
 

@@ -527,14 +527,16 @@ public sealed class LandskimmerDifficultyTests {
 	}
 
 	private static void TickKnown(SearchFlight scene, int ticks) {
-		for (int i = 0; i < ticks; i++) {
+		int live = ticks * SimWorld.TicksPerSecond / SimWorld.LegacyTicksPerSecond;
+		for (int i = 0; i < live; i++) {
 			HoldContacts(scene);
 			scene.World.Tick();
 		}
 	}
 
 	private static void TickUntilAttacking(SearchFlight scene, int ticks) {
-		for (int i = 0; i < ticks; i++) {
+		int live = ticks * SimWorld.TicksPerSecond / SimWorld.LegacyTicksPerSecond;
+		for (int i = 0; i < live; i++) {
 			HoldContacts(scene);
 			scene.World.Tick();
 			if (scene.Flyer.Behaviour.State == FlyerBehaviourState.Attacking

@@ -13,7 +13,7 @@ Where it differs from retail, by this engine's choice:
 - **Paced.** Each simulation frame is held for its own recorded `SimTickDelta`, so a tape plays in the time it was recorded in; a panel frame is held for an estimated 6 ms.
 - **The install is left alone.** The bundle is unpacked over a copy of `DATA` in the temp folder rather than over `DATA` itself, with `-p`'s preference reconciliation and the install's `keyjoy.cfg`, as [above](../retail/formats/tap-input-tape.md#the-bundle).
 - **One keystroke per host frame.** Every recorded key press is held down for exactly one host frame with a frame of nothing between, so each auto-repeat press is a fresh key-down edge to the handlers, as each is a fresh command to retail's dispatcher.
-- **The original's per-tick steps.** `SimClock.ScalePerTickStep` is off for the replay, so the acceleration and shield steps apply once per frame, as retail's do at whatever frame rate the tape was recorded at.
+- **The original's per-tick steps.** `SimClock.Budget` is off for the replay, so the acceleration and shield steps apply once per frame, as retail's do at whatever frame rate the tape was recorded at.
 - **A panel's tick runs whole.** When a frame's own input raises a panel, the engine runs that frame's entire tick after the panel comes down, where retail has already ticked the effect pools before it.
 - **Divergence is logged.** The host prints each frame a panel goes up or comes down on, and `InputTapePlayer.InferredPanelSpans` lists the runs of one repeated delta that mark the recording's own panels; a mismatch is the replay leaving the recording.
 
@@ -25,7 +25,7 @@ After the tape, `--play` hands the controls back to the player on the engine's o
 
 - **The bundle**, at startup, before any panel writes its options back. It comes from the folder the mission was loaded from: the mission file itself, its squad file by slot (`script3.dat` takes `player3.mec`), and the other five from beside it. A file that is not there is an empty entry.
 - **The capability block**, ahead of the first frame, from the stick in use at that moment. The hat flag is written as `0x10`, the value the retail tapes carry.
-- **One frame per engine tick**, with `SimWorld.TickDelta` (81) as its delta, and **one per host frame a modal panel is up for**, repeating the last tick's delta.
+- **One frame per engine tick**, with the live `SimClock.TickDelta` (33 or 34) as its delta, and **one per host frame a modal panel is up for**, repeating the last tick's delta. Playback still honours each recorded delta, so an old 81-delta tape keeps its original timing.
 
 A frame's held input is the host frame's own: the four axes before Backturn, the trigger, and the stick's eight raw buttons. Its discrete input rides the next frame written, which is the first tick of the host frame or, when the host frame ran none, a later one:
 

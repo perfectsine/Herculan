@@ -111,7 +111,7 @@ public sealed class CoopProtocolTests {
 
 	[Fact]
 	public void CareerHangarAndDebriefRoundTrip() {
-		Assert.Equal(6, CoopProtocol.Version);
+		Assert.Equal(7, CoopProtocol.Version);
 
 		var career = new CoopCareerState(true, 1, [1, 2, 3], [4], [5, 6], [7, 8, 9]);
 		byte[] careerBytes = CoopProtocol.WriteCareerState(career);

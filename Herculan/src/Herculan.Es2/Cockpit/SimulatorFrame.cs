@@ -9,6 +9,7 @@ using Herculan.Es2.Input;
 using Herculan.Es2.Render;
 using Herculan.Es2.Scene;
 using Herculan.Es2.Settings;
+using Herculan.Es2.Sim;
 using Silk.NET.Input;
 using Silk.NET.Maths;
 using static Herculan.Engine.Input.KeyChords;
@@ -78,7 +79,11 @@ public sealed class SimulatorFrame {
 		Keyboard = new CockpitKeyboard(displays, view, Commands, _scene, _audio, keyMap);
 		CockpitUpdate = new PlayerCockpitUpdate(displays, view, Commands, _scene, _ports);
 		Stepper = new SimulationStepper(_scene.World, tape, recording, panels, outcome, developerKeys, view, Pilot, input);
-		Stepper.Ticked += _ports.NoteRetailFrame;
+		Stepper.Ticked += () => {
+			if (SimClock.LegacyPulse) {
+				_ports.NoteRetailFrame();
+			}
+		};
 	}
 
 	public CockpitCommands Commands { get; }

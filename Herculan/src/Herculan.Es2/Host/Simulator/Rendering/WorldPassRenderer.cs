@@ -29,6 +29,15 @@ sealed class WorldPassRenderer : IDisposable {
 	private readonly TransientDrawItems _transient;
 	private readonly List<SceneItem> _visible = new();
 
+	/// <summary>Presentation interpolation, reapplied after a missile-camera pass rebuilds poses.</summary>
+	public RenderPoseInterpolator? Poses { get; set; }
+
+	/// <summary>The host frame's leftover tick fraction, for <see cref="Poses"/>.</summary>
+	public float PoseAlpha { get; set; } = 1f;
+
+	/// <summary>Whether <see cref="Poses"/> should snap rather than blend this frame.</summary>
+	public bool PoseSnap { get; set; }
+
 	public WorldPassRenderer(GL gl, MissionScene scene, Camera camera, DebugOptions debugOptions,
 			WorldDrawItems world, TransientDrawItems transient) {
 		_scene = scene;
@@ -135,6 +144,7 @@ sealed class WorldPassRenderer : IDisposable {
 		int focalPixels = DetailMetrics.FocalPixels(view, height);
 		_world.SelectDetail(view, focalPixels);
 		_transient.RefreshForView(view, focalPixels);
+		Poses?.Apply(_world, _transient, view, PoseAlpha, PoseSnap, blendCamera: false);
 
 		gl.Enable(EnableCap.ScissorTest);
 		gl.Scissor(x, y, (uint)width, (uint)height);
@@ -161,6 +171,7 @@ sealed class WorldPassRenderer : IDisposable {
 		terrainItem.TextureHandle = terrainTexture;
 		_world.RestoreFrameDetail();
 		_transient.RestoreFrameView();
+		Poses?.Apply(_world, _transient, cockpitCamera, PoseAlpha, PoseSnap, blendCamera: false);
 
 		Scene.Backdrop = Sky;
 		gl.Disable(EnableCap.ScissorTest);

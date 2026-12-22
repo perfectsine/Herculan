@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Herculan.Engine.Anim;
 using Herculan.Es1.Input;
 using Herculan.Es1.Panels;
 using Herculan.Es1.View;
@@ -147,6 +148,7 @@ public sealed class Es1Simulation {
 	/// </summary>
 	public IEnumerable<Es1Wait> MainTick(StrongBox<bool> ended) {
 		ended.Value = false;
+		AnimationThread.CarryAdvanceRemainder = false;
 
 		// 1. The input block; during playback the tick's length is the block's +0x29, the frame's recorded delta. A build
 		// that ends the tape has cleared TapePlayback, and the delta stays the frame before's.

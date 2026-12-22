@@ -96,7 +96,7 @@ public sealed partial class WeaponMount {
 	public bool CanFire => Kind switch {
 		WeaponMountKind.Ammunition => !Disabled && RefireTimer == 0 && ChargeTarget != 0,
 		WeaponMountKind.Energy => !Disabled && RefireTimer == 0 && ChargeThreshold <= Charge,
-		WeaponMountKind.Elf => ElfCanFire,
+		WeaponMountKind.Elf => SimClock.LegacyPulse && ElfCanFire,
 		_ => false,
 	};
 
@@ -246,7 +246,7 @@ public sealed partial class WeaponMount {
 	/// there are no cells to walk, so those two cases are the original's own first two tests.</para>
 	/// </summary>
 	private void SpinUpTick() {
-		if (!_spinUpRunning || SimClock.CountdownTimerTick(ref _spinUpCellTimer) != 0) {
+		if (!SimClock.LegacyPulse || !_spinUpRunning || SimClock.CountdownTimerTick(ref _spinUpCellTimer) != 0) {
 			return;
 		}
 

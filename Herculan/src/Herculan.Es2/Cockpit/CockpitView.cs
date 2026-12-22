@@ -298,7 +298,7 @@ public sealed class CockpitView {
 	///
 	/// <para>Retail turns the orbit once per pass of the panel's loop, which never goes through the simulator's 40 ms
 	/// frame wait, so it turns as fast as the machine draws. Here it turns at the simulation's 25 steps a second, the rate retail's own frame loop
-	/// is capped at (<see cref="SimWorld.TicksPerSecond"/>), however fast the host draws.</para>
+	/// is capped at (<see cref="SimWorld.LegacyTicksPerSecond"/>), however fast the host draws.</para>
 	/// </summary>
 	/// <param name="preferencesUp">Whether the preferences panel is up.</param>
 	/// <param name="preferencesLoopRunning">Whether the preferences panel's own loop is running.</param>
@@ -335,7 +335,7 @@ public sealed class CockpitView {
 		}
 	}
 
-	private const double PanelOrbitStepSeconds = 1.0 / SimWorld.TicksPerSecond;
+	private const double PanelOrbitStepSeconds = 1.0 / SimWorld.LegacyTicksPerSecond;
 	private const double PanelOrbitMaxOwedSeconds = 0.25;
 
 	/// <summary>

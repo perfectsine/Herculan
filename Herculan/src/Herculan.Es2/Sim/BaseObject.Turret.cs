@@ -86,10 +86,10 @@ public sealed partial class BaseObject {
 				SimMath.Q8Multiply(SaturatingAbs(input), input), TurretGain[axis]);
 
 			short rate = _turretRate[axis];
-			SimMath.RateLimitedMoveToward(ref rate, (short)step, TurretRateLimit[axis]);
+			SimMath.RateLimitedMoveToward(ref rate, (short)step, SimClock.Budget(TurretRateLimit[axis]));
 			_turretRate[axis] = rate;
 
-			int moved = (short)(_turretAngle[axis] + rate);
+			int moved = (short)(_turretAngle[axis] + SimClock.BudgetSigned(rate));
 			_turretAngle[axis] = moved >= TurretClampUpper[axis] ? TurretClampUpper[axis]
 				: moved <= TurretClampLower[axis] ? TurretClampLower[axis]
 				: (short)moved;

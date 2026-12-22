@@ -264,7 +264,10 @@ public static class CoopRuntime {
 		session.PendingSquadOrders.Clear();
 	}
 
-	/// <summary>Host: reclaim empty slots, advance human-mate weapon chains, send a snapshot, and replicate objective posts.</summary>
+	/// <summary>
+	/// Host: reclaim empty slots, advance human-mate weapon chains, send a snapshot every 60 Hz
+	/// tick, and replicate objective posts.
+	/// </summary>
 	public static void HostTick(SimWorld world, MissionScene scene) {
 		if (Session is not { Role: CoopRole.Host } session) {
 			return;
@@ -361,7 +364,7 @@ public static class CoopRuntime {
 					// node, so the local pose has to be on the threads before the turret tick.
 					pilot.ApplyNetworkAnimation(pilot.Thread?.Capture());
 
-					// TickLive presents at alpha 1 once a 25 Hz tick is due; interpolation frames
+					// TickLive presents at alpha 1 once a 60 Hz tick is due; interpolation frames
 					// keep the locally advanced pose. Advancing only on a new snapshot skips those
 					// ticks whenever the packet was already applied on the previous frame.
 					if (alpha >= 1f && !session.MatchPaused) {

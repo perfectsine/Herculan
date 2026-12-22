@@ -110,6 +110,10 @@ public sealed partial class BaseObject {
 			return;
 		}
 
+		if (!gun && !SimClock.LegacyPulse) {
+			return;
+		}
+
 		Shoot(world, gun);
 	}
 

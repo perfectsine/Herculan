@@ -185,12 +185,16 @@ public sealed partial class WeaponMount {
 
 			// WeaponMount_AndFlagBlocks (0040f881): +0x33 &= +0x3b, then +0x3b is cleared. Byte 0 is FiringSustained, which
 			// the ELF readiness test reads; byte 1 is the charge bar's hand-off, which PushGaugeState reads.
-			_firedSinceShuffle &= _firedThisTick;
-			_firedThisTick = false;
-			_powerToGauge &= _powerToGaugeThisTick;
-			_powerToGaugeThisTick = false;
+			// The shuffle and the flash stay on the 25 Hz pulse so a 60 Hz tick does not drop a
+			// sustained beam or play the flipbook 2.4× fast.
+			if (SimClock.LegacyPulse) {
+				_firedSinceShuffle &= _firedThisTick;
+				_firedThisTick = false;
+				_powerToGauge &= _powerToGaugeThisTick;
+				_powerToGaugeThisTick = false;
 
-			MuzzleFlashTick();
+				MuzzleFlashTick();
+			}
 		}
 
 		if (!IsEnergyClass) {
@@ -203,12 +207,14 @@ public sealed partial class WeaponMount {
 			deficit *= 2;
 		}
 
+		short chargeCap = SimClock.Budget(ChargeRate);
+		short bleedCap = SimClock.Budget(EnergyBleedBack);
 		short draw;
 		if (deficit < 1) {
 			Charging = false;
-			draw = Math.Max(deficit, (short)-EnergyBleedBack);
+			draw = Math.Max(deficit, (short)-bleedCap);
 		} else {
-			draw = Math.Min(Math.Min(ChargeRate, budget), deficit);
+			draw = Math.Min(Math.Min(chargeCap, budget), deficit);
 		}
 
 		Charge += draw;
@@ -231,7 +237,7 @@ public sealed partial class WeaponMount {
 	/// </summary>
 	private short TurboChargeTick(short budget) {
 		if (TurboEngaged) {
-			Charge -= TurboSpendRate;
+			Charge -= SimClock.Budget((short)TurboSpendRate);
 			if (Charge < 1) {
 				TurboEngaged = false;
 				Charge = 0;
@@ -247,7 +253,7 @@ public sealed partial class WeaponMount {
 			return budget;
 		}
 
-		short draw = Math.Min(Math.Min(TurboRefillRate, budget), deficit);
+		short draw = Math.Min(Math.Min(SimClock.Budget(TurboRefillRate), budget), deficit);
 		Charge += draw;
 		return (short)(budget - draw);
 	}

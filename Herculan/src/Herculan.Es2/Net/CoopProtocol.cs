@@ -250,8 +250,11 @@ public readonly record struct CoopSoundEvent(CoopSoundOp Op, int Id, int X, int 
 
 /// <summary>Reads and writes the co-op messages.</summary>
 public static class CoopProtocol {
-	/// <summary>The protocol this build speaks. A mismatch is refused at <see cref="CoopMessage.Hello"/>.</summary>
-	public const ushort Version = 6;
+	/// <summary>
+	/// The protocol this build speaks. A mismatch is refused at <see cref="CoopMessage.Hello"/>.
+	/// Version 7 is the 60 Hz tick with a snapshot every tick.
+	/// </summary>
+	public const ushort Version = 7;
 
 	/// <summary>The default UDP port.</summary>
 	public const int DefaultPort = 7777;

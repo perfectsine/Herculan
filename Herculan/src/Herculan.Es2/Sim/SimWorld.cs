@@ -1,4 +1,5 @@
 ﻿using HercWorks.Core.Data.File.Dat.Sim;
+using Herculan.Engine.Anim;
 using Herculan.Engine.Numerics;
 using Herculan.Engine.Settings;
 using Herculan.Es2.Content;
@@ -472,28 +473,22 @@ public sealed class SimWorld {
 	public long CoarseTicks => (long)(ElapsedMilliseconds / 16);
 
 	/// <summary>
-	/// Simulation rate — <b>the original's own</b>. DBSIM's frame loop (<c>Time_BeginSimTick</c>, <c>004677bc</c>) spins on
-	/// <c>GetTickCount</c> until 40 ms have passed, so the sim runs at a 25 Hz cap and its timestep is
-	/// however long the frame actually took.
-	///
-	/// <para>The engine's sim is a fixed timestep decoupled from rendering, so unlike the original
-	/// its behaviour does not vary with how fast frames are drawn.</para>
-	///
-	/// <para>One deliberate deviation goes with that, described in full on
-	/// <see cref="SimClock.ScalePerTickStep"/>: the raw per-tick accel steps are routed through it, so
-	/// changing this constant no longer silently rescales acceleration.</para>
+	/// The original's live rate. DBSIM's frame loop (<c>Time_BeginSimTick</c>, <c>004677bc</c>) spins on
+	/// <c>GetTickCount</c> until 40 ms have passed, so the retail sim ran at a 25 Hz cap. Per-tick
+	/// constants, tapes, and HercWorks comparison screens still interpret data against this rate.
 	/// </summary>
-	public const int TicksPerSecond = 25;
+	public const int LegacyTicksPerSecond = SimCadence.LegacyHz;
 
 	/// <summary>
-	/// The value written into <see cref="SimClock.TickDelta"/> for each tick.
-	///
-	/// <para>DBSIM computes it as <c>clamp((elapsedMs &lt;&lt; 8) / 125, 0x40, 0x1c2)</c>, so the Q8
-	/// unit 0x100 is <b>125 ms</b> and every rate in the sim is per-125 ms. At the 40 ms frame cap
-	/// that is <c>40 * 256 / 125 = 81</c>. The engine's fixed timestep pins it there, which is what
-	/// the original produces on any machine fast enough to hit its own cap — so everything
-	/// integrating through <see cref="SimClock.IntegrateRateOverTick"/> runs at the original's
-	/// rate.</para>
+	/// Live simulation rate. HERCULAN's own: the sim ticks at 60 Hz with mixed Q8 deltas of 33 and
+	/// 34 so one second still carries the original 2,025 units. Rendering interpolates between
+	/// ticks and is not locked to this rate.
+	/// </summary>
+	public const int TicksPerSecond = SimCadence.LiveHz;
+
+	/// <summary>
+	/// The vanilla 25 Hz <c>SimTickDelta</c>. Live ticks no longer pin
+	/// <see cref="SimClock.TickDelta"/> here; <see cref="SimCadence.Delta"/> writes 33 or 34.
 	/// </summary>
 	public const short TickDelta = SimClock.VanillaTickDelta;
 
@@ -739,13 +734,19 @@ public sealed class SimWorld {
 	/// Advances the simulation by one tick of the engine's own fixed length. See
 	/// <see cref="Tick(short, double)"/>.
 	/// </summary>
-	public void Tick() => Tick(TickDelta, 1000.0 / TicksPerSecond);
+	public void Tick() {
+		SimClock.BeginLiveStep(TickCount);
+		Tick(SimClock.TickDelta, 1000.0 / TicksPerSecond, liveClock: true);
+	}
 
 	/// <summary>
 	/// One tick under the developer keys' <c>Alt+S</c> freeze, of the engine's own length. See
 	/// <see cref="TickFrozen(short)"/>.
 	/// </summary>
-	public void TickFrozen() => TickFrozen(TickDelta);
+	public void TickFrozen() {
+		SimClock.BeginLiveStep(TickCount);
+		TickFrozen(SimClock.TickDelta, liveClock: true);
+	}
 
 	/// <summary>
 	/// One tick under the <c>Alt+S</c> freeze: what <c>Sim_MainTick</c> still runs with
@@ -754,8 +755,14 @@ public sealed class SimWorld {
 	/// group, timer, the sensor sweep and the systems pass wait. The modal panels are not this: they stop
 	/// the tick outright.
 	/// </summary>
-	public void TickFrozen(short tickDelta) {
-		SimClock.TickDelta = tickDelta;
+	public void TickFrozen(short tickDelta) => TickFrozen(tickDelta, liveClock: false);
+
+	private void TickFrozen(short tickDelta, bool liveClock) {
+		if (!liveClock) {
+			SimClock.BeginExternalStep(tickDelta);
+		}
+
+		AnimationThread.CarryAdvanceRemainder = SimClock.CarryRemainders;
 		_beams.Clear();
 		_impacts.Clear();
 		ClearHumanMissileTriggers();
@@ -779,8 +786,15 @@ public sealed class SimWorld {
 	/// <param name="tickDelta">The <c>SimTickDelta</c> the tick runs with.</param>
 	/// <param name="elapsedMilliseconds">The time the tick stands for. Anything but the engine's own pair comes from a replayed tape,
 	/// whose frames each carry the delta the original measured for them.</param>
-	public void Tick(short tickDelta, double elapsedMilliseconds) {
-		SimClock.TickDelta = tickDelta;
+	public void Tick(short tickDelta, double elapsedMilliseconds) =>
+		Tick(tickDelta, elapsedMilliseconds, liveClock: false);
+
+	private void Tick(short tickDelta, double elapsedMilliseconds, bool liveClock) {
+		if (!liveClock) {
+			SimClock.BeginExternalStep(tickDelta);
+		}
+
+		AnimationThread.CarryAdvanceRemainder = SimClock.CarryRemainders;
 		_beams.Clear();
 		_impacts.Clear();
 		ClearHumanMissileTriggers();

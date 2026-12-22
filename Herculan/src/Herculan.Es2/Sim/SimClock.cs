@@ -31,12 +31,106 @@ public static class SimClock {
 	public static short TickDelta { get; set; }
 
 	/// <summary>
+	/// The live rate this process is ticking at. 60 for live play; 25 while a tape or a test-only
+	/// 25 Hz driver is running a recorded or vanilla delta. This is HERCULAN's own.
+	/// </summary>
+	public static int Hz { get; private set; } = SimCadence.LiveHz;
+
+	/// <summary>The zero-based live step <see cref="Budget"/> and <see cref="SimCadence.Delta"/> read.</summary>
+	public static long StepIndex { get; private set; }
+
+	/// <summary>
+	/// Whether this tick should run a once-per-25 Hz action: ELF fire, muzzle-flash cells, ELF
+	/// spin-up, missile-tower launch rolls, squad-comm frames. True on every tick of a 25 Hz driver
+	/// or a tape; mixed true/false at 60 Hz so those actions still fire 25 times a second.
+	/// </summary>
+	public static bool LegacyPulse { get; private set; } = true;
+
+	/// <summary>
+	/// Whether Q8 integration and animation advance keep a fractional remainder. On for the live
+	/// 60 Hz tick so small rates are not starved by truncation; off for tapes and the 25 Hz test
+	/// driver, which keep retail truncation.
+	/// </summary>
+	public static bool CarryRemainders { get; private set; } = true;
+
+	private static int _legacyPhase;
+
+	/// <summary>Publishes a live 60 Hz step: mixed 33/34 delta, budget index, and the 25 Hz pulse.</summary>
+	/// <param name="tickCount">The world's <see cref="SimWorld.TickCount"/> before the tick runs.</param>
+	public static void BeginLiveStep(long tickCount) {
+		if (tickCount == 0) {
+			ResetLegacyPhase();
+		}
+
+		Hz = SimCadence.LiveHz;
+		StepIndex = tickCount;
+		TickDelta = SimCadence.Delta(tickCount);
+		CarryRemainders = true;
+		LegacyPulse = SimCadence.AdvanceLegacyPhase(ref _legacyPhase, Hz);
+		PerTickStepsScaled = true;
+	}
+
+	/// <summary>
+	/// Publishes a tape or 25 Hz test step. Per-tick constants stay raw when
+	/// <see cref="PerTickStepsScaled"/> is false; the 25 Hz pulse fires every step.
+	/// </summary>
+	/// <param name="tickDelta">The recorded or vanilla <c>SimTickDelta</c>.</param>
+	public static void BeginExternalStep(short tickDelta) {
+		Hz = SimCadence.LegacyHz;
+		StepIndex = 0;
+		TickDelta = tickDelta;
+		CarryRemainders = false;
+		LegacyPulse = true;
+	}
+
+	/// <summary>Resets the 25 Hz pulse so a new world or a tape hand-over starts in phase.</summary>
+	public static void ResetLegacyPhase() => _legacyPhase = 0;
+
+	/// <summary>
+	/// Joiner torso prediction: use the live 60 Hz clock without advancing the world's pulse.
+	/// </summary>
+	public static void HzForPresentation() {
+		Hz = SimCadence.LiveHz;
+		CarryRemainders = true;
+		PerTickStepsScaled = true;
+	}
+
+	/// <summary>
 	/// <c>Math_IntegrateRateOverTick</c> (<c>00467820</c>) — "apply a per-unit-time rate as this
 	/// tick's delta": <c>Q8Multiply(TickDelta, rate)</c>, clamped to signed 16-bit range. Called on
 	/// velocity- and acceleration-like fields to get a position or speed delta.
 	/// </summary>
 	public static int IntegrateRateOverTick(short rate) {
 		int value = SimMath.Q8Multiply(TickDelta, rate);
+		return ClampIntegrate(value);
+	}
+
+	/// <summary>
+	/// <see cref="IntegrateRateOverTick(short)"/> with a per-field remainder, so a small rate at
+	/// 60 Hz still delivers the same units a second as 25 Hz, including that rate's truncation.
+	/// When <see cref="CarryRemainders"/> is false this is the retail truncated multiply and the
+	/// remainder is left alone.
+	/// </summary>
+	/// <param name="rate">The per-125 ms rate.</param>
+	/// <param name="remainder">The leftover Q8 time this field has not yet spent toward a vanilla tick.</param>
+	public static int IntegrateRateOverTick(short rate, ref int remainder) {
+		if (!CarryRemainders) {
+			return IntegrateRateOverTick(rate);
+		}
+
+		// Spend live deltas in vanilla 81-unit buckets so a second matches 25 Hz truncation
+		// (rate 20 yields 6 per vanilla tick, 150 a second) rather than the untruncated 158.
+		remainder += TickDelta;
+		int total = 0;
+		while (remainder >= VanillaTickDelta) {
+			remainder -= VanillaTickDelta;
+			total += ClampIntegrate(SimMath.Q8Multiply(VanillaTickDelta, rate));
+		}
+
+		return ClampIntegrate(total);
+	}
+
+	private static int ClampIntegrate(int value) {
 		if (value < -0x7fff) {
 			return -0x7fff;
 		}
@@ -49,47 +143,66 @@ public static class SimClock {
 	/// <summary>
 	/// The <see cref="TickDelta"/> the original produces on hardware fast enough to hit its own
 	/// 40 ms frame cap: <c>40 * 256 / 125</c>. It is the reference point
-	/// <see cref="ScalePerTickStep"/> measures against, and the value the engine's fixed timestep
-	/// pins <see cref="TickDelta"/> to.
+	/// <see cref="Budget"/> measures against, and the delta a 25 Hz test driver or a vanilla tape
+	/// still uses.
 	/// </summary>
 	public const short VanillaTickDelta = 81;
 
 	/// <summary>
-	/// Whether <see cref="ScalePerTickStep"/> rescales at all. On by default. A replayed tape turns it
+	/// Whether <see cref="Budget"/> rescales at all. On by default. A replayed tape turns it
 	/// off: its ticks run at the recording machine's own deltas, and matching the recording means
 	/// applying each step once per frame whatever that frame's length, as the original did.
 	/// </summary>
 	public static bool PerTickStepsScaled { get; set; } = true;
 
 	/// <summary>
-	/// Converts a constant the original applied as a raw per-tick step into this tick's equivalent,
-	/// <c>step * TickDelta / VanillaTickDelta</c>. <b>An engine invention, not a DBSIM function.</b>
+	/// This tick's share of a constant the original applied once per 25 Hz tick.
+	/// <b>An engine invention, not a DBSIM function.</b>
 	///
 	/// <para>DBSIM feeds a handful of constants — the locomotion accel/decel pair, notably —
 	/// straight into <see cref="SimMath.RateLimitedMoveToward"/> without routing them through
 	/// <see cref="IntegrateRateOverTick"/>, so their ramps take a fixed number of <i>ticks</i>
-	/// rather than a fixed amount of <i>time</i>, and acceleration and turn ramp are frame-rate
-	/// dependent. This rescales them to be tick-rate independent. It is exact at
-	/// <see cref="VanillaTickDelta"/>, the engine's fixed timestep, where it changes nothing.
-	/// <see cref="IntegrateRateOverTick"/> cannot do this job: its Q8 unit is 125 ms, so it would
-	/// return about a third of the step.</para>
-	///
-	/// <para>Steps are slew rates and non-negative. A non-zero step never scales to zero — at a
-	/// tick short enough to round it away the result is pinned to 1, so a ramp cannot stall
-	/// outright. Below the vanilla tick length that pin is the quantization floor, as there is no
-	/// fractional carry. Off while <see cref="PerTickStepsScaled"/> is false.</para>
+	/// rather than a fixed amount of <i>time</i>. Live 60 Hz play distributes those constants with
+	/// <see cref="SimCadence.Budget"/> so a second still sums to the 25 Hz total. Off while
+	/// <see cref="PerTickStepsScaled"/> is false, and a no-op at 25 Hz.</para>
 	/// </summary>
-	public static short ScalePerTickStep(short step) {
+	/// <param name="step">The 25 Hz step, non-negative.</param>
+	public static short Budget(short step) {
 		if (step <= 0 || !PerTickStepsScaled) {
 			return step;
 		}
 
-		int value = step * TickDelta / VanillaTickDelta;
-		if (value < 1) {
-			return 1;
-		}
-		return value > 0x7fff ? (short)0x7fff : (short)value;
+		return SimCadence.Budget(step, StepIndex, Hz);
 	}
+
+	/// <summary>Signed form of <see cref="Budget"/>, for a step that may reverse.</summary>
+	/// <param name="step">The 25 Hz step.</param>
+	public static short BudgetSigned(short step) {
+		if (step == 0 || !PerTickStepsScaled) {
+			return step;
+		}
+
+		return SimCadence.BudgetSigned(step, StepIndex, Hz);
+	}
+
+	/// <summary>
+	/// Signed share of a 25 Hz world-unit step that may exceed a <c>short</c>.
+	/// </summary>
+	/// <param name="step">The 25 Hz step.</param>
+	/// <returns>This tick's share of <paramref name="step"/>.</returns>
+	public static int BudgetSigned(int step) {
+		if (step == 0 || !PerTickStepsScaled) {
+			return step;
+		}
+
+		return SimCadence.BudgetSigned(step, StepIndex, Hz);
+	}
+
+	/// <summary>
+	/// Converts a constant the original applied as a raw per-tick step into this tick's equivalent.
+	/// Live 60 Hz play uses <see cref="Budget"/>; kept so existing call sites keep compiling.
+	/// </summary>
+	public static short ScalePerTickStep(short step) => Budget(step);
 
 	/// <summary>
 	/// <c>Math_CountdownTimerTick</c> (<c>00467944</c>) — decrements a timer by one tick, clamped

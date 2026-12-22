@@ -125,7 +125,7 @@ Earthsiege 2 LAN co-op is available from the menu bar's **Multiplayer** window, 
 
 In a campaign, the host owns the career. Joiners share the hangar: repairs, weapons, builds, and crew. Only the host starts or loads a career, saves, and launches the mission. After a mission the host debriefs and joiners receive the updated career.
 
-Allow UDP port 7777 through the host's firewall. Sessions are LAN-only, and every player needs this engine.
+Allow UDP port 7777 through the host's firewall. Sessions are LAN-only, and every player needs this engine. The host ticks and sends a full snapshot 60 times a second.
 
 ```
 HercWorks --host

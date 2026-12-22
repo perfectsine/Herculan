@@ -13,6 +13,9 @@ public sealed partial class MechObject {
 	/// <summary>Throttle movement per tick at full stick deflection, Q8 against the axis.</summary>
 	private const int ThrottleRate = 0x91;
 
+	// Q8 remainder of animation time at the live 60 Hz tick. This is HERCULAN's own.
+	private int _animationTimeRemainder;
+
 	/// <summary>Full throttle, either way. A throttle lever clamps one side of this to zero.</summary>
 	private const short ThrottleFull = 0x400;
 
@@ -174,7 +177,7 @@ public sealed partial class MechObject {
 			turn = (short)-turn;
 		}
 
-		short step = (short)SimMath.Q8Multiply(ThrottleRate, -throttleAxis);
+		short step = SimClock.BudgetSigned((short)SimMath.Q8Multiply(ThrottleRate, -throttleAxis));
 		if (step != 0) {
 			ThrottleDirty = true;
 			short next = (short)(step + Throttle);
@@ -295,7 +298,7 @@ public sealed partial class MechObject {
 			SimClock.ScalePerTickStep(type.TurnAccel));
 		TurnRate = turnRate;
 
-		Heading = (Heading + TurnRate) & 0xffff;
+		Heading = (Heading + SimClock.BudgetSigned(TurnRate)) & 0xffff;
 		_rotationValid = false;
 	}
 
@@ -612,7 +615,7 @@ public sealed partial class MechObject {
 
 		// dt is the timestep in animation ticks: Q8(SimTickDelta, 100), where the 100 is the
 		// original's own animation-time-per-sim-time constant.
-		short delta = (short)SimClock.IntegrateRateOverTick(AnimationTimeRate);
+		short delta = (short)SimClock.IntegrateRateOverTick(AnimationTimeRate, ref _animationTimeRemainder);
 
 		Thread.WriteRoot(Transform3.Identity);
 		Thread.Advance(delta);

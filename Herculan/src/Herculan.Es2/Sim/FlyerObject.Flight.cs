@@ -202,11 +202,13 @@ public sealed partial class FlyerObject : IFlightBody {
 	internal void MovementTick(SimWorld world) {
 		// The velocity goes on RAW, not through Math_IntegrateRateOverTick — three plain ADDs at
 		// 0042190a. That is what makes a flyer fast: its world velocity is a per-tick step where
-		// Razor_MovementTick's is a rate. Integrating it here scales it down by the tick fraction and leaves a SKIMMER
-		// crawling.
+		// Razor_MovementTick's is a rate. Live 60 Hz budgets that 25 Hz step so a second still covers
+		// the same ground; integrating it as a rate would leave a SKIMMER crawling.
 		var velocity = _flight.WorldVelocity;
 		Position = new Vec3i(
-			Position.X + velocity.X, Position.Y + velocity.Y, Position.Z + velocity.Z);
+			Position.X + SimClock.BudgetSigned(velocity.X),
+			Position.Y + SimClock.BudgetSigned(velocity.Y),
+			Position.Z + SimClock.BudgetSigned(velocity.Z));
 
 		var frame = Rotation();
 
@@ -252,7 +254,7 @@ public sealed partial class FlyerObject : IFlightBody {
 
 		_flight.RollRate = (short)(_flight.RollRate
 			+ rollAway * SimMath.Q10Multiply(WingRollGain, ground - point.Z));
-		Roll = (short)(Roll + _flight.RollRate);
+		Roll = (short)(Roll + SimClock.BudgetSigned(_flight.RollRate));
 		_rotationValid = false;
 	}
 
@@ -274,7 +276,7 @@ public sealed partial class FlyerObject : IFlightBody {
 		}
 
 		_flight.PitchRate = (short)(_flight.PitchRate + SimMath.Q10Multiply(gain, ground - point.Z));
-		Pitch = (short)(Pitch + _flight.PitchRate);
+		Pitch = (short)(Pitch + SimClock.BudgetSigned(_flight.PitchRate));
 		_rotationValid = false;
 	}
 

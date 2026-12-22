@@ -37,6 +37,7 @@ public sealed class Rocket {
 	private short _eulerZ;
 	private bool _frameStale;
 	private short _age;
+	private int _flightSteps;
 	private short _animationTimer;
 	private short _speed;
 
@@ -256,10 +257,21 @@ public sealed class Rocket {
 	private bool FlightTick(SimWorld world) {
 		AnimationTick();
 
-		_age = (short)(_age + 1);
-		if (_record.Lifetime < _age) {
-			Expired = true;
-			return true;
+		_flightSteps++;
+		if (SimClock.Hz == SimCadence.LiveHz && SimClock.PerTickStepsScaled) {
+			if (SimCadence.AdvanceRocketAge(_flightSteps, _record.Lifetime, SimClock.Hz, out short age25)) {
+				_age = age25;
+				Expired = true;
+				return true;
+			}
+
+			_age = age25;
+		} else {
+			_age = (short)(_age + 1);
+			if (_record.Lifetime < _age) {
+				Expired = true;
+				return true;
+			}
 		}
 
 		AccelerationTick();

@@ -548,7 +548,7 @@ public sealed partial class BaseObject : SimObject {
 		root?.WriteRoot(Transform3.Identity);
 
 		// Q8(SimTickDelta, 100), the same animation-time-per-sim-time constant the mech passes.
-		shape.StepAnimation((short)SimClock.IntegrateRateOverTick(AnimationTimeRate));
+		shape.StepAnimation((short)SimClock.IntegrateRateOverTick(AnimationTimeRate, ref _animationTimeRemainder));
 
 		if (root == null) {
 			return;
@@ -561,6 +561,9 @@ public sealed partial class BaseObject : SimObject {
 
 	/// <summary>Animation time per unit of simulation time — the tick's own literal 100.</summary>
 	private const short AnimationTimeRate = 100;
+
+	// Q8 remainder of animation time at the live 60 Hz tick. This is HERCULAN's own.
+	private int _animationTimeRemainder;
 
 	/// <summary>
 	/// The structure's shape instance's per-sequence cell-frame array, which is what a collapsed

@@ -100,6 +100,12 @@ public sealed class SceneItem {
 	public ILightSubject? LightSubject { get; set; }
 
 	/// <summary>
+	/// Presentation identity for render interpolation, or null when the item is not blended. Transient
+	/// pools recycle <see cref="SceneItem"/> instances, so history is keyed by this rather than by the item.
+	/// </summary>
+	public object? PoseKey { get; set; }
+
+	/// <summary>
 	/// What the effect-light pass measures from when <see cref="LightSubject"/> is null: the drawn object's position, in
 	/// world units, and the radius its render entry caches. Earthsiege's items set this instead, from the entry
 	/// <c>ObjList_DrawEntryRender</c> (<c>ES1DBSIM 00020f40</c>) passes to
@@ -163,6 +169,7 @@ public sealed class SceneItem {
 		ShowHighlight = false;
 		RepointedRamps = null;
 		LightSubject = null;
+		PoseKey = null;
 		LightAnchor = null;
 		CellQuantisedFog = false;
 		GroundFill = false;

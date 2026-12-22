@@ -99,6 +99,7 @@ sealed class SimulatorHost : IDisposable {
 	private DrawFiling? _filing;
 	private WorldDrawItems? _world;
 	private TransientDrawItems? _transient;
+	private readonly RenderPoseInterpolator _poses = new();
 	private WorldPassRenderer? _passes;
 	private CockpitTextures? _textures;
 	private DamageFlash? _flash;
@@ -206,7 +207,10 @@ sealed class SimulatorHost : IDisposable {
 		settings.FullScreen = new FullScreenSwitch(() => _window.FullScreen, _windowKeys.ToggleFullScreen);
 		_frame = new SimulatorFrame(start, _art, _view, _displays, _panels, tape, _recording, _developerKeys, staging,
 			_outcome, _input, _windowKeys, _menuBar, () => Fit().Frame, _keyMap);
-		_frame.Stepper.Ticked += () => _debugProbes.SampleBeams(_scene.World);
+		_frame.Stepper.Ticked += () => {
+			_debugProbes.SampleBeams(_scene.World);
+			CaptureRenderPoses();
+		};
 		_frame.Stepper.ClientPresentation = CoopRuntime.IsJoiner;
 		_frame.Stepper.FreezeOnModal = !CoopRuntime.IsJoiner;
 		_frame.Stepper.PresentClient = alpha => CoopRuntime.JoinerPresent(_scene.World, _scene, _view.PilotMech, alpha);
@@ -372,7 +376,9 @@ sealed class SimulatorHost : IDisposable {
 		_world.ApplyFloraVisible();
 		_world.ApplyEnhancedStructures();
 		_transient = new TransientDrawItems(_scene, _uploads, _filing, _world);
-		_passes = new WorldPassRenderer(gl, _scene, _view.Camera, _debugOptions, _world, _transient);
+		_passes = new WorldPassRenderer(gl, _scene, _view.Camera, _debugOptions, _world, _transient) {
+			Poses = _poses,
+		};
 		_imgui = new ScaledImGui(gl, _window, input, _session.ImGuiFontPath, _session.ImGuiItalicFontPath);
 		_tweaks.Fonts = _imgui;
 		_padNav = new ImGuiGamepad(input);
@@ -490,6 +496,7 @@ sealed class SimulatorHost : IDisposable {
 		RefreshDrawItems();
 
 		_frame.Finish(deltaSeconds);
+		ApplyRenderInterpolation();
 
 		// The damage flash is the cockpit's own, so dropping out of the cockpit for the fly camera puts the
 		// palette back rather than leaving a flash up with nothing ticking it.
@@ -696,6 +703,38 @@ sealed class SimulatorHost : IDisposable {
 			_world.Terrain.RgbTexture = enhanced;
 		}
 	}
+
+	// After each committed tick, save the render pose the next frame will blend from. Joiners already
+	// lerp snapshot poses into the replica world, so they skip this history.
+	private void CaptureRenderPoses() {
+		if (CoopRuntime.IsJoiner || _world is null) {
+			return;
+		}
+
+		_view.PlaceCamera();
+		_poses.Capture(_scene, _world, _view.Camera, PoseViewKey());
+	}
+
+	// Blend previous and current tick poses at the leftover accumulator. Discrete state stays on the
+	// latest tick; only continuous transforms move.
+	private void ApplyRenderInterpolation() {
+		if (CoopRuntime.IsJoiner || _world is null || _transient is null) {
+			return;
+		}
+
+		bool snap = _frame.Stepper.SnapPresentation;
+		float alpha = _frame.Stepper.PresentationAlpha;
+		bool blendCamera = !_view.MouseOutsideView;
+		_poses.Apply(_world, _transient, _view.Camera, alpha, snap, blendCamera);
+		if (_passes != null) {
+			_passes.PoseAlpha = alpha;
+			_passes.PoseSnap = snap;
+		}
+	}
+
+	private int PoseViewKey() => HashCode.Combine(
+		_view.InMachine, _view.ExternalViewActive, _view.MouseOutsideView, _view.PanelOrbitUp,
+		_view.Chain?.Camera.Mode, _view.Piloting);
 
 	// The frame's draw items, after the frame's ticks: the kept ones moved, posed and gated, the transient ones
 	// rebuilt, and every one filed for this frame's passes.

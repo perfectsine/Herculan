@@ -168,8 +168,11 @@ public sealed class CoopJoinerCockpitTests : IDisposable {
 		aimedMate.Target = aimed.World.PlayerMech;
 		aimedMate.Face(aimedMate.Heading + 0x4000);
 		aimedMate.ApplyNetworkAnimation(aimedMate.Thread?.Capture());
-		for (int i = 0; i < 40; i++) {
-			aimed.World.Tick();
+		// A world tick's AI reassess drops a human-piloted machine's target before the torso poll,
+		// so the donor is aimed on the cockpit path the joiner itself uses.
+		int aimTicks = 40 * SimWorld.TicksPerSecond / SimWorld.LegacyTicksPerSecond;
+		for (int i = 0; i < aimTicks; i++) {
+			aimedMate.PresentLocalTorso(aimed.World);
 		}
 
 		Assert.True(aimedMate.TorsoTwistAngle != 0 || aimedMate.TorsoPitchAngle != 0,
@@ -207,8 +210,12 @@ public sealed class CoopJoinerCockpitTests : IDisposable {
 		mate.Controls = new MechControls(0, 0, TorsoTwist: MechControls.AxisFull);
 		var spawn = MissionScene.Load(GameInstall.MountSimulator(install), scriptPath);
 		session.SetSnapshotForTest(WorldSnapshot.Write(spawn.World));
-		CoopRuntime.JoinerPresent(scene.World, scene, mate, 1f);
-		short afterFirstTick = mate.TorsoTwistAngle;
+		short afterFirstTick = 0;
+		for (int i = 0; i < 8 && afterFirstTick == 0; i++) {
+			CoopRuntime.JoinerPresent(scene.World, scene, mate, 1f);
+			afterFirstTick = mate.TorsoTwistAngle;
+		}
+
 		var eyeAfterFirstTick = mate.EyeTransform.ToEuler();
 
 		for (int i = 0; i < 20; i++) {

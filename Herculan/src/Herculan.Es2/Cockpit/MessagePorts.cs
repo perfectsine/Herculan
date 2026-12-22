@@ -141,9 +141,9 @@ public sealed class MessagePorts {
 
 	/// <summary>
 	/// Counts one of the original's frames for the squad channel's next <see cref="Update"/>. DBSIM runs one
-	/// simulation tick per frame, its loop capped at 25 a second (<see cref="SimWorld.TicksPerSecond"/>), and
+	/// simulation tick per frame, its loop capped at 25 a second (<see cref="SimWorld.LegacyTicksPerSecond"/>), and
 	/// <c>HddDisplay_Update</c> services the comm boxes once a frame, so the caller raises this once per
-	/// simulation tick. No tick runs while a modal panel or the mission's end freezes the simulation, and the
+	/// 25 Hz pulse. No tick runs while a modal panel or the mission's end freezes the simulation, and the
 	/// boxes hold still then too, as they do behind retail's panels.
 	/// </summary>
 	public void NoteRetailFrame() => _retailFrames++;

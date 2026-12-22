@@ -34,6 +34,12 @@ public sealed partial class MechObject {
 	/// <summary>Pitch angle, <c>mech+0x29a</c>. Positive looks up.</summary>
 	public short TorsoPitchAngle { get; internal set; }
 
+	// Q8 remainders for the live 60 Hz torso tick. This is HERCULAN's own.
+	private int _torsoTwistAccelRemainder;
+	private int _torsoTwistAngleRemainder;
+	private int _torsoPitchAccelRemainder;
+	private int _torsoPitchAngleRemainder;
+
 	/// <summary>
 	/// <c>Mech_TorsoTwistTick</c> (<c>0041a550</c>) — one tick of the twist axis.
 	///
@@ -54,7 +60,8 @@ public sealed partial class MechObject {
 		short angle = TorsoTwistAngle;
 
 		StepTorsoAxis(ref rate, ref angle, axis, Type.TorsoTwistMaxRate, Type.TorsoTwistAccel,
-			(short)-Type.TorsoTwistLimit, Type.TorsoTwistLimit);
+			(short)-Type.TorsoTwistLimit, Type.TorsoTwistLimit,
+			ref _torsoTwistAccelRemainder, ref _torsoTwistAngleRemainder);
 
 		TorsoTwistRate = rate;
 		TorsoTwistAngle = angle;
@@ -86,7 +93,8 @@ public sealed partial class MechObject {
 		short angle = TorsoPitchAngle;
 
 		StepTorsoAxis(ref rate, ref angle, axis, Type.TorsoPitchMaxRate, Type.TorsoPitchAccel,
-			Type.TorsoPitchMin, Type.TorsoPitchMax);
+			Type.TorsoPitchMin, Type.TorsoPitchMax,
+			ref _torsoPitchAccelRemainder, ref _torsoPitchAngleRemainder);
 
 		TorsoPitchRate = rate;
 		TorsoPitchAngle = angle;
@@ -201,12 +209,12 @@ public sealed partial class MechObject {
 	/// which pair of fields and which pair of limits they use.
 	/// </summary>
 	private static void StepTorsoAxis(ref short rate, ref short angle, short axis, short maxRate,
-			short accel, short limitMin, short limitMax) {
+			short accel, short limitMin, short limitMax, ref int accelRemainder, ref int angleRemainder) {
 		short target = (short)SimMath.Q8Multiply(axis, maxRate);
 		short meanFrom = rate;
 
 		if (SaturatingAbs(rate) < SaturatingAbs(target)) {
-			short step = (short)SimClock.IntegrateRateOverTick(accel);
+			short step = (short)SimClock.IntegrateRateOverTick(accel, ref accelRemainder);
 			SimMath.RateLimitedMoveToward(ref rate, target, step);
 		} else {
 			// Slowing down is not rate-limited, and neither is turning round: both land on the
@@ -215,7 +223,7 @@ public sealed partial class MechObject {
 			meanFrom = target;
 		}
 
-		short moved = (short)(angle + SimClock.IntegrateRateOverTick((short)((meanFrom + rate) >> 1)));
+		short moved = (short)(angle + SimClock.IntegrateRateOverTick((short)((meanFrom + rate) >> 1), ref angleRemainder));
 		angle = moved >= limitMax ? limitMax : moved <= limitMin ? limitMin : moved;
 	}
 

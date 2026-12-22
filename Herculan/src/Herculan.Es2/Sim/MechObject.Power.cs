@@ -64,6 +64,9 @@ public sealed partial class MechObject {
 	/// </summary>
 	public short ReactorOutputRate { get; private set; }
 
+	// Q8 remainder of reactor income at the live 60 Hz tick. This is HERCULAN's own.
+	private int _reactorRemainder;
+
 	/// <summary>
 	/// The Master Energy Pool, <c>mech+0x292</c> — the manual's "advanced capacitor" that the reactor
 	/// fills and the weapons and shields draw down. Ranges 0 to <see cref="EnergyPoolMax"/>, starts
@@ -369,7 +372,7 @@ public sealed partial class MechObject {
 	/// <para>All of it is 16-bit and wraps, as the original's word-sized adds do.</para>
 	/// </summary>
 	private void PowerTick(SimWorld world) {
-		EnergyPool = unchecked((short)(EnergyPool + SimClock.IntegrateRateOverTick(ReactorOutputRate)));
+		EnergyPool = unchecked((short)(EnergyPool + SimClock.IntegrateRateOverTick(ReactorOutputRate, ref _reactorRemainder)));
 
 		short budget = unchecked((short)(EnergyPool - EnergyPoolReserve));
 		budget = ChargeWeapons(budget, world);

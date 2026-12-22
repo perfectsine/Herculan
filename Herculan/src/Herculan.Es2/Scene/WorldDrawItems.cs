@@ -158,6 +158,12 @@ public sealed class WorldDrawItems {
 	/// <summary>Every kept item.</summary>
 	public SceneItem[] All { get; }
 
+	/// <summary>The items whose transform follows a moving object, for presentation interpolation.</summary>
+	internal IReadOnlyList<(SceneObject Object, SceneItem Item)> Movers => _movers;
+
+	/// <summary>The posed node pieces, for presentation interpolation.</summary>
+	internal IReadOnlyList<(SimObject Subject, int TransformId, SceneItem Item)> PosedParts => _posedParts;
+
 	/// <summary>Every kept item but the local pilot's own machine's.</summary>
 	public SceneItem[] Piloted { get; }
 
@@ -248,9 +254,8 @@ public sealed class WorldDrawItems {
 		}
 
 		// Each node of an animating machine is re-read here, alongside the whole-object transforms in
-		// Refresh. Reading more often than the simulation ticks costs nothing and gains nothing: the thread's
-		// intra-frame fraction only moves in Advance, so consecutive reads between ticks return the same
-		// pose. That is the original's cadence too — see docs/retail/rendering/dts-node-posing.md's "Evaluation cadence".
+		// Refresh. The sim still poses nodes once a tick; presentation then blends those matrices at
+		// display FPS — see RenderPoseInterpolator.
 		// Which root of each machine's shape is drawn, and which level of every detail part, settled before
 		// the two loops that follow so that a piece taken up here is posed and gated for this draw rather
 		// than left as the last camera to select it saw it.

@@ -172,9 +172,9 @@ public sealed class DebrisObject {
 		// a short wraps rather than widening. No throw in the game comes close, but it is the
 		// original's arithmetic and costs nothing to keep.
 		position = new Vec3i(
-			position.X + ((short)(before.X + velocity.X) >> 1),
-			position.Y + ((short)(before.Y + velocity.Y) >> 1),
-			position.Z + ((short)(before.Z + velocity.Z) >> 1));
+			position.X + SimClock.BudgetSigned((short)((before.X + velocity.X) >> 1)),
+			position.Y + SimClock.BudgetSigned((short)((before.Y + velocity.Y) >> 1)),
+			position.Z + SimClock.BudgetSigned((short)((before.Z + velocity.Z) >> 1)));
 
 		int floor = world.GroundHeightAt(position)
 			+ SimMath.Q10Multiply(GroundClearanceScale, _shapeRadius);

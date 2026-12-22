@@ -160,7 +160,9 @@ public sealed class MeteorObject {
 	internal bool Tick(SimWorld world, int frameCount) {
 		if (!Landed) {
 			var next = new Vec3i(
-				Position.X + _velocity.X, Position.Y + _velocity.Y, Position.Z + _velocity.Z);
+				Position.X + SimClock.BudgetSigned(_velocity.X),
+				Position.Y + SimClock.BudgetSigned(_velocity.Y),
+				Position.Z + SimClock.BudgetSigned(_velocity.Z));
 
 			Pitch = (short)SimTrig.Atan2(_velocity.Z, HorizontalSpeed);
 

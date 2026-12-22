@@ -63,6 +63,10 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 	/// </summary>
 	public List<SpriteBatch> Sprites { get; } = new();
 
+	// Parallel to Sprites: the projectile a batch rides, or null for an impact or a fire, whose
+	// flipbook stays discrete.
+	private readonly List<object?> _spritePoseKeys = new();
+
 	/// <summary>
 	/// Every beam fired on the last tick as the tracer objects the original allocates, each with its own entry: a straight
 	/// beam's spans, a chain whole. Only the painter's-order draw reads these; the per-pixel depth draw takes the tracers.
@@ -290,6 +294,7 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 
 			var item = RentItem(mesh, WorldScale.ToRenderMatrix(pod.WorldTransform), uploads.TextureOf(model.Key));
 			item.Filing = filing.FrameEntry(pod, ObjectTypeTag.DropPod, pod.Position, scene.Models.DropPod?.ShapeRadius ?? 0);
+			item.PoseKey = pod;
 			DropPods.Add(item);
 		}
 	}
@@ -352,6 +357,7 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 				mesh => {
 					var item = RentItem(mesh, transform, texture);
 					item.Filing = entry;
+					item.PoseKey = piece;
 					return item;
 				});
 		}
@@ -398,6 +404,7 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 						item.LightSubject = mech;
 						item.Filing = filing.ObjectEntry(mech);
 						item.EnhancedMesh = model.EnhancedMesh;
+						item.PoseKey = new RenderPoseInterpolator.WeaponPoseKey(mech, mount);
 						return item;
 					}, world.HardpointSlot(mech, mount));
 			}
@@ -414,7 +421,7 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 
 		foreach (var projectile in scene.World.Projectiles) {
 			if (scene.Models.Bullets.TryGetValue(projectile.SubtypeId, out var model)) {
-				AddModel(model, projectile.Frame, ProjectileEntry(projectile));
+				AddModel(model, projectile.Frame, ProjectileEntry(projectile), projectile);
 			}
 		}
 
@@ -424,11 +431,11 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 		foreach (var rocket in scene.World.RocketsInFlight) {
 			if (scene.Models.Rockets.TryGetValue(rocket.ShapeSubtypeId, out var cells) && cells.Count > 0) {
 				var entry = filing.FrameEntry(rocket, ObjectTypeTag.Projectile, rocket.Position, cells[0].ShapeRadius);
-				AddModel(cells[rocket.AnimationFrame % cells.Count], rocket.Frame, entry);
+				AddModel(cells[rocket.AnimationFrame % cells.Count], rocket.Frame, entry, rocket);
 			}
 		}
 
-		void AddModel(SceneModel model, Transform3 frame, DrawEntry? entry) {
+		void AddModel(SceneModel model, Transform3 frame, DrawEntry? entry, object poseKey) {
 			uint? texture = uploads.TextureOf(model.Key);
 			var transform = WorldScale.ToRenderMatrix(frame);
 
@@ -443,6 +450,7 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 				mesh => {
 					var item = RentItem(mesh, transform, texture, fullbright: true);
 					item.Filing = entry;
+					item.PoseKey = poseKey;
 					return item;
 				});
 		}
@@ -479,11 +487,12 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 	// at wherever the shot landed, upright: the original never gives one a rotation.
 	private void RefreshSpriteBatches() {
 		Sprites.Clear();
+		_spritePoseKeys.Clear();
 
 		foreach (var projectile in scene.World.Projectiles) {
 			if (scene.Models.Bullets.TryGetValue(projectile.SubtypeId, out var model)) {
 				Add(model, WorldScale.ToRenderMatrix(projectile.Frame), projectile.AnimationFrame,
-					ProjectileEntry(projectile));
+					ProjectileEntry(projectile), projectile);
 			}
 		}
 
@@ -503,7 +512,7 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 					effect.Position, model.ShapeRadius, effect.Owner);
 				entry.HiddenWhenRidden = effect.HiddenFromOwnerCockpit(effect.Owner) ? effect.Owner : null;
 				Add(model, Matrix4x4.CreateTranslation(WorldScale.ToRender(effect.Position)), effect.Frame,
-					entry);
+					entry, poseKey: null);
 			}
 		}
 
@@ -514,11 +523,12 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 			if (fire.ShapeIndex >= 0 && fire.ShapeIndex < scene.Models.Fires.Count
 				&& scene.Models.Fires[fire.ShapeIndex] is { } model) {
 				var entry = filing.FrameEntry(fire, ObjectTypeTag.Fire, fire.Position, model.ShapeRadius, fire.Owner);
-				Add(model, Matrix4x4.CreateTranslation(WorldScale.ToRender(fire.Position)), fire.Frame, entry);
+				Add(model, Matrix4x4.CreateTranslation(WorldScale.ToRender(fire.Position)), fire.Frame, entry,
+					poseKey: null);
 			}
 		}
 
-		void Add(SceneModel model, Matrix4x4 transform, int frame, DrawEntry? entry) {
+		void Add(SceneModel model, Matrix4x4 transform, int frame, DrawEntry? entry, object? poseKey) {
 			if (model.Sprites.Length == 0 || model.Atlas == null
 				|| !uploads.SpriteTextures.TryGetValue(model.Key, out var texture)) {
 				return;
@@ -526,6 +536,22 @@ public sealed class TransientDrawItems(MissionScene scene, SceneUploads uploads,
 
 			Sprites.Add(new SpriteBatch(model.Sprites, model.Atlas, texture.Handle, transform, frame,
 				entry));
+			_spritePoseKeys.Add(poseKey);
+		}
+	}
+
+	/// <summary>
+	/// Rewrites projectile billboard transforms from interpolated poses. Impacts and fires stay on
+	/// the tick they spawned.
+	/// </summary>
+	internal void ApplySpritePoses(Func<object, Matrix4x4, Matrix4x4> poseOf) {
+		for (int i = 0; i < Sprites.Count && i < _spritePoseKeys.Count; i++) {
+			if (_spritePoseKeys[i] is not { } key) {
+				continue;
+			}
+
+			var batch = Sprites[i];
+			Sprites[i] = batch with { Transform = poseOf(key, batch.Transform) };
 		}
 	}
 }

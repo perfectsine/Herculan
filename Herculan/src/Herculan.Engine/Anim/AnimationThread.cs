@@ -64,6 +64,16 @@ public sealed class AnimationThread {
 	private short _rate;
 	private int _flags;
 
+	// Q8 remainder of (delta * rate) >> 8. Retail drops it every tick; the live 60 Hz clock keeps it
+	// so a slow gait still advances and a second of walking covers the same ground.
+	private int _advanceRemainder;
+
+	/// <summary>
+	/// Whether <see cref="Advance"/> keeps the Q8 remainder of <c>delta * Rate</c>. ES2's live 60 Hz
+	/// tick turns this on; ES1 and tape replay leave it off so retail truncation stays.
+	/// </summary>
+	public static bool CarryAdvanceRemainder { get; set; }
+
 	public AnimationThread(ShapeAnimation animation) {
 		_animation = animation;
 		SetSequence(0, 0, 0);
@@ -189,7 +199,7 @@ public sealed class AnimationThread {
 		short FrameAccumulator, short FrameDuration, bool HasGroundMotion,
 		short GroundX, short GroundY, short GroundZ,
 		short GroundRotationX, short GroundRotationY, short GroundRotationZ,
-		Transform3 Root, short Rate, int Flags, int FrameAccumulatorFraction);
+		Transform3 Root, short Rate, int Flags, int FrameAccumulatorFraction, int AdvanceRemainder = 0);
 
 	/// <summary>Captures the state <see cref="Restore"/> puts back.</summary>
 	public State Capture() => new(
@@ -198,7 +208,7 @@ public sealed class AnimationThread {
 		_targetSequence, _targetFrame, _targetFlags, _frameAccumulator, _frameDuration,
 		_hasGroundMotion, _groundX, _groundY, _groundZ,
 		_groundRotationX, _groundRotationY, _groundRotationZ, _root, _rate, _flags,
-		_frameAccumulatorFraction);
+		_frameAccumulatorFraction, _advanceRemainder);
 
 	/// <summary>Puts back a state captured by <see cref="Capture"/>.</summary>
 	public void Restore(in State state) {
@@ -227,6 +237,7 @@ public sealed class AnimationThread {
 		_root = state.Root;
 		_rate = state.Rate;
 		_flags = state.Flags;
+		_advanceRemainder = state.AdvanceRemainder;
 	}
 
 	/// <summary>
@@ -240,7 +251,15 @@ public sealed class AnimationThread {
 			return;
 		}
 
-		short step = (short)(((long)delta * _rate) >> 8);
+		short step;
+		if (CarryAdvanceRemainder) {
+			long acc = _advanceRemainder + ((long)delta * _rate);
+			step = (short)(acc >> 8);
+			_advanceRemainder = (int)(acc & 0xff);
+		} else {
+			step = (short)(((long)delta * _rate) >> 8);
+		}
+
 		if (step == 0) {
 			return;
 		}

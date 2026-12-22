@@ -47,7 +47,7 @@ public struct CameraInput {
 public sealed class FlyCameraObject : SimObject {
 	/// <summary>
 	/// Cruise speed, as a rate in the Q8 timestep scale — about 36 m/s at
-	/// <see cref="SimWorld.TicksPerSecond"/> and <see cref="Engine.Render.WorldScale.WorldUnitsPerMeter"/>.
+	/// <see cref="SimWorld.LegacyTicksPerSecond"/> and <see cref="Engine.Render.WorldScale.WorldUnitsPerMeter"/>.
 	///
 	/// <para>These five constants were all multiplied by 3.79 when the simulation timestep was
 	/// corrected to the original's recovered 25 Hz / 81 (see <see cref="SimWorld.TickDelta"/>);
@@ -95,11 +95,11 @@ public sealed class FlyCameraObject : SimObject {
 		var input = Input;
 		short cruise = input.Boost ? BoostSpeed : CruiseSpeed;
 
-		SimMath.RateLimitedMoveToward(ref _forwardSpeed, (short)(Clamp(input.Forward) * cruise), SpeedStep);
-		SimMath.RateLimitedMoveToward(ref _strafeSpeed, (short)(Clamp(input.Strafe) * cruise), SpeedStep);
-		SimMath.RateLimitedMoveToward(ref _verticalSpeed, (short)(Clamp(input.Vertical) * cruise), SpeedStep);
-		SimMath.RateLimitedMoveToward(ref _yawRate, (short)(Clamp(input.Yaw) * TurnRate), TurnStep);
-		SimMath.RateLimitedMoveToward(ref _pitchRate, (short)(Clamp(input.Pitch) * TurnRate), TurnStep);
+		SimMath.RateLimitedMoveToward(ref _forwardSpeed, (short)(Clamp(input.Forward) * cruise), SimClock.Budget(SpeedStep));
+		SimMath.RateLimitedMoveToward(ref _strafeSpeed, (short)(Clamp(input.Strafe) * cruise), SimClock.Budget(SpeedStep));
+		SimMath.RateLimitedMoveToward(ref _verticalSpeed, (short)(Clamp(input.Vertical) * cruise), SimClock.Budget(SpeedStep));
+		SimMath.RateLimitedMoveToward(ref _yawRate, (short)(Clamp(input.Yaw) * TurnRate), SimClock.Budget(TurnStep));
+		SimMath.RateLimitedMoveToward(ref _pitchRate, (short)(Clamp(input.Pitch) * TurnRate), SimClock.Budget(TurnStep));
 
 		Heading = (Heading + SimClock.IntegrateRateOverTick(_yawRate)) & 0xffff;
 

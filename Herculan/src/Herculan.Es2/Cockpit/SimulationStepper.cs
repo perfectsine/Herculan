@@ -4,10 +4,11 @@ using Herculan.Es2.Sim;
 namespace Herculan.Es2.Cockpit;
 
 /// <summary>
-/// When the simulation ticks. Live, it advances in whole ticks of the same length on a fixed-timestep
-/// accumulator, so the ported fixed-point integration stays reproducible no matter how the frame rate varies;
+/// When the simulation ticks. Live, it advances at 60 Hz on a fixed-timestep accumulator, so the
+/// ported fixed-point integration stays reproducible no matter how the frame rate varies;
 /// a replay ticks on the tape's frames instead, each for the time it recorded; a recording writes each tick
-/// onto its tape. Every modal panel freezes it.
+/// onto its tape. Every modal panel freezes it. Presentation reads <see cref="PresentationAlpha"/>
+/// to blend poses between ticks.
 /// </summary>
 public sealed class SimulationStepper {
 	private const double SecondsPerTick = 1.0 / SimWorld.TicksPerSecond;
@@ -27,6 +28,20 @@ public sealed class SimulationStepper {
 	private readonly ISimulatorInput _input;
 
 	private double _tickAccumulator;
+	private bool _wasFrozen;
+
+	/// <summary>
+	/// How far this host frame sits between the previous tick and the next, in 0–1. Presentation
+	/// blends render poses at this alpha so display FPS is independent of the 60 Hz sim.
+	/// </summary>
+	public float PresentationAlpha =>
+		SecondsPerTick <= 0 ? 1f : (float)Math.Clamp(_tickAccumulator / SecondsPerTick, 0, 1);
+
+	/// <summary>
+	/// Whether this frame should snap presentation to the latest tick: a developer single-step, a
+	/// stall-clamp catch-up, a modal close, or a tape tick.
+	/// </summary>
+	public bool SnapPresentation { get; private set; }
 
 	public SimulationStepper(SimWorld world, TapePlayback tape, TapeRecording recording, ModalPanels panels,
 			MissionOutcome outcome, DeveloperKeys developerKeys, CockpitView view, PilotControls pilot,
@@ -97,9 +112,12 @@ public sealed class SimulationStepper {
 	/// </summary>
 	public void Advance(double deltaSeconds) {
 		bool frozen = _outcome.Over || (_panels.AnyOpen && FreezeOnModal);
+		SnapPresentation = _wasFrozen && !frozen;
+		_wasFrozen = frozen;
 
 		// A replay ticks on the tape's frames instead, each for the time it recorded.
 		if (_tape.Playing || _tape.Frame != null) {
+			SnapPresentation = true;
 			RunTapeTicks();
 			return;
 		}
@@ -125,12 +143,18 @@ public sealed class SimulationStepper {
 			RecordTick();
 			_developerKeys.FinishStep();
 			_tickAccumulator = 0;
+			SnapPresentation = true;
 			ticked = true;
 		} else {
 			if (!frozen) {
 				// The stall clamp scales with the time scale, so a frame at 10x still runs its full share of ticks.
-				_tickAccumulator = Math.Min(_tickAccumulator + deltaSeconds * TimeScale,
-					MaxAccumulatedSeconds * Math.Max(TimeScale, 1));
+				double owed = _tickAccumulator + deltaSeconds * TimeScale;
+				double cap = MaxAccumulatedSeconds * Math.Max(TimeScale, 1);
+				if (owed > cap) {
+					SnapPresentation = true;
+				}
+
+				_tickAccumulator = Math.Min(owed, cap);
 			}
 			while (!frozen && _tickAccumulator >= SecondsPerTick) {
 				_tickAccumulator -= SecondsPerTick;
@@ -146,7 +170,7 @@ public sealed class SimulationStepper {
 		// This frame's own input raised a panel, so nothing ticked: the frame goes on the tape as one
 		// that ticks, and playback holds its tick back until the panel is down, as the recording does.
 		if (_recording.Recorder != null && !_recording.PanelAtStart && !ticked && !_outcome.Over && _panels.AnyOpen) {
-			_recording.EmitTick(SimWorld.TickDelta, _pilot.StickCapabilities);
+			_recording.EmitTick(SimClock.TickDelta, _pilot.StickCapabilities);
 			_recording.DeferredTick = true;
 			_recording.DeferredControls = _view.PilotMech?.Controls ?? MechControls.Neutral;
 		}
@@ -200,7 +224,7 @@ public sealed class SimulationStepper {
 		}
 
 		if (emit) {
-			_recording.EmitTick(SimWorld.TickDelta, _pilot.StickCapabilities);
+			_recording.EmitTick(SimClock.TickDelta, _pilot.StickCapabilities);
 		}
 
 		_panels.RaisePendingMissionAlert(_outcome.Over);
@@ -281,6 +305,7 @@ public sealed class SimulationStepper {
 
 		_input.TakeLiveKeys();
 		SimClock.PerTickStepsScaled = true;
+		SimClock.ResetLegacyPhase();
 		_tickAccumulator = 0;
 		_tape.DeferredFrame = null;
 	}

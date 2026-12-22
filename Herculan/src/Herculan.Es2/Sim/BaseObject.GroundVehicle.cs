@@ -101,7 +101,7 @@ public sealed partial class BaseObject {
 			GroundVehicleFollowerSteer();
 		}
 
-		Position = WorldFrame.TransformPoint(0, Speed, 0);
+		Position = WorldFrame.TransformPoint(0, SimClock.BudgetSigned(Speed), 0);
 	}
 
 	/// <summary>
@@ -221,10 +221,10 @@ public sealed partial class BaseObject {
 		steer = ClampAxis(steer);
 
 		short current = Speed;
-		SimMath.RateLimitedMoveToward(ref current, speed, SpeedSlew);
+		SimMath.RateLimitedMoveToward(ref current, speed, SimClock.Budget(SpeedSlew));
 		Speed = current;
 
-		Heading = (Heading + SimMath.Q8Multiply(SteerGain, steer)) & 0xffff;
+		Heading = (Heading + SimClock.BudgetSigned((short)SimMath.Q8Multiply(SteerGain, steer))) & 0xffff;
 	}
 
 	/// <summary>
