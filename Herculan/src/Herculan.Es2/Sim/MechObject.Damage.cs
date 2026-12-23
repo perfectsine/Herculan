@@ -83,6 +83,9 @@ public sealed partial class MechObject {
 	/// </summary>
 	public int CockpitHits { get; private set; }
 
+	/// <summary>Writes the cockpit-jolt count from a co-op snapshot. This is HERCULAN's own path.</summary>
+	internal void ApplyNetworkCockpitHits(int hits) => CockpitHits = hits;
+
 	/// <summary>
 	/// A cockpit component past this reading no longer shakes the view — the same function's literal
 	/// <c>0x64</c>, on <see cref="ComponentDamage.DamagePercent"/>'s 0-<see cref="FullyDamaged"/>
@@ -402,7 +405,7 @@ public sealed partial class MechObject {
 		// shows that state.
 		if (LocallyPiloted && !ShieldsDownAlert && Shields.Total < ShieldsDownAlertCharge) {
 			ShieldsDownAlert = true;
-			world.Sounds?.Say(SystemMessages.ShieldsCritical);
+			CockpitAudio.Say(world, this, SystemMessages.ShieldsCritical);
 		}
 
 		var hit = CollisionModel.Test(
@@ -536,7 +539,7 @@ public sealed partial class MechObject {
 					&& before < CockpitShakeDamageLimit && CockpitShakeDamageLimit < after
 					&& (componentIndex == CockpitFrontComponent
 						|| componentIndex == CockpitRearComponent)) {
-				world.Sounds?.Say(SystemMessages.DamageLevelCritical);
+				CockpitAudio.Say(world, this, SystemMessages.DamageLevelCritical);
 			}
 
 			RollWeaponMountDestruction(world, componentIndex, after);
@@ -911,7 +914,7 @@ public sealed partial class MechObject {
 		// Once for the write, not once per mount: the original raises its flag inside the walk and
 		// posts after it, so a cascade that strips several hardpoints at once says this one line.
 		if (mountLost && LocallyPiloted) {
-			world.Sounds?.Say(SystemMessages.WeaponDestroyed);
+			CockpitAudio.Say(world, this, SystemMessages.WeaponDestroyed);
 		}
 
 		int generatorAfter = _damage.DependentPercent(ShieldGeneratorDependent);
@@ -920,9 +923,9 @@ public sealed partial class MechObject {
 		// untouched generator out says only that it is destroyed.
 		if (LocallyPiloted) {
 			if (generatorBefore < FullyDamaged && generatorAfter == FullyDamaged) {
-				world.Sounds?.Say(SystemMessages.ShieldGeneratorDestroyed);
+				CockpitAudio.Say(world, this, SystemMessages.ShieldGeneratorDestroyed);
 			} else if (generatorBefore == 0 && generatorAfter != 0) {
-				world.Sounds?.Say(SystemMessages.InternalDamageShieldGenerator);
+				CockpitAudio.Say(world, this, SystemMessages.InternalDamageShieldGenerator);
 			}
 		}
 
@@ -1009,7 +1012,7 @@ public sealed partial class MechObject {
 			// either one is what announces the reactor, and because the grade is only read while
 			// both latches are clear a machine says it once however far it goes on degrading.
 			if (Reactor != ReactorCondition.Intact && LocallyPiloted) {
-				world.Sounds?.Say(SystemMessages.InternalDamageEngine);
+				CockpitAudio.Say(world, this, SystemMessages.InternalDamageEngine);
 			}
 		}
 	}
@@ -1087,13 +1090,13 @@ public sealed partial class MechObject {
 		// port's 4.8 s repeat swallow, which would not be enough on its own.
 		if (left >= LegsCrippledDamage || right >= LegsCrippledDamage) {
 			if (!LegsCrippled && LocallyPiloted) {
-				world.Sounds?.Say(SystemMessages.StructuralFailureImminent);
+				CockpitAudio.Say(world, this, SystemMessages.StructuralFailureImminent);
 			}
 
 			LegsCrippled = true;
 		} else if (left > LegsDamagedAlert || right > LegsDamagedAlert) {
 			if (!LegsDamaged && LocallyPiloted) {
-				world.Sounds?.Say(SystemMessages.InternalDamageLegServos);
+				CockpitAudio.Say(world, this, SystemMessages.InternalDamageLegServos);
 			}
 
 			LegsDamaged = true;

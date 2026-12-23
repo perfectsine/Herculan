@@ -269,7 +269,8 @@ public abstract class SimObject : Engine.Render.ILightSubject {
 	/// specially twice over: it is swept <b>last</b>, after every other friendly object, and
 	/// a contact it makes for itself is not shared with its side. See <see cref="Detection.Tick"/>.
 	/// In co-op every human-flown squadmate is locally piloted; the mission player remains
-	/// <see cref="MechObject.IsPlayer"/>.
+	/// <see cref="MechObject.IsPlayer"/>. Cockpit audio is a separate gate,
+	/// <see cref="MechObject.CockpitLocal"/>.
 	/// </summary>
 	public virtual bool LocallyPiloted => false;
 
@@ -500,7 +501,7 @@ public abstract class SimObject : Engine.Render.ILightSubject {
 			SimObject victim, int messageId) {
 		if (attacker is MechObject killer && killer.LocallyPiloted
 				&& ReferenceEquals(killer.Target, victim)) {
-			world.Sounds?.Say(messageId);
+			CockpitAudio.Say(world, killer, messageId);
 		}
 	}
 

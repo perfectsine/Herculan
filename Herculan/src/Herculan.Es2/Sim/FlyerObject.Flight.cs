@@ -287,7 +287,7 @@ public sealed partial class FlyerObject : IFlightBody {
 	/// leaves, so it sounds once per pass. <c>Sound_Play</c> is not positional: every flyer in range
 	/// shares the one row (docs/retail/simulation/ai-flyers.md, "The move").
 	/// </summary>
-	private void UpdateFlybySound(SimWorld world) {
+	internal void UpdateFlybySound(SimWorld world) {
 		if (AirSpeed <= 0) {
 			return;
 		}

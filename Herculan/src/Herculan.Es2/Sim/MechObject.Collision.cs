@@ -229,7 +229,7 @@ public sealed partial class MechObject {
 		}
 
 		CockpitHits++;
-		world.Sounds?.Play(SoundId.Collision);
+		CockpitAudio.Play(world, this, SoundId.Collision);
 	}
 
 	/// <summary>

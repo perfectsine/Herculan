@@ -4,12 +4,18 @@ using Herculan.Es2.Sim;
 namespace Herculan.Es2.Net;
 
 /// <summary>
-/// Wraps the mission's sound sink so the host can replicate objective computer lines to joiners.
-/// Damage and radar lines stay on the machine that posted them. This is HERCULAN's own path.
+/// Wraps the mission's sound sink so the host can replicate world sounds, objective computer
+/// lines and squad radio to joiners. A human machine's own cockpit tones and damage lines go
+/// through <see cref="CockpitAudio"/> to the process that flies it. This is HERCULAN's own path.
 /// </summary>
 public sealed class CoopSoundSink(ISoundSink inner) : ISoundSink {
 	/// <inheritdoc/>
-	public void Play(int id) => inner.Play(id);
+	public void Play(int id) {
+		inner.Play(id);
+		if (id == SoundId.BurningObject) {
+			CoopRuntime.NoteSound(CoopSoundOp.Play, id, default, 0, null, null);
+		}
+	}
 
 	/// <inheritdoc/>
 	public void PlayAt(int id, Vec3i position, SoundReach? reach = null, object? source = null) {
@@ -42,7 +48,10 @@ public sealed class CoopSoundSink(ISoundSink inner) : ISoundSink {
 	}
 
 	/// <inheritdoc/>
-	public void SquadSay(int messageId, object speaker) => inner.SquadSay(messageId, speaker);
+	public void SquadSay(int messageId, object speaker) {
+		inner.SquadSay(messageId, speaker);
+		CoopRuntime.NoteSquadSay(messageId, speaker);
+	}
 
 	/// <inheritdoc/>
 	public void CommandSay(int messageId) {
@@ -54,5 +63,8 @@ public sealed class CoopSoundSink(ISoundSink inner) : ISoundSink {
 	public void Unsay(int messageId) => inner.Unsay(messageId);
 
 	/// <inheritdoc/>
-	public void SquadUnsay(int messageId, object? speaker) => inner.SquadUnsay(messageId, speaker);
+	public void SquadUnsay(int messageId, object? speaker) {
+		inner.SquadUnsay(messageId, speaker);
+		CoopRuntime.NoteSquadUnsay(messageId, speaker);
+	}
 }

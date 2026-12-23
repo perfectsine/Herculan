@@ -215,26 +215,28 @@ public sealed partial class MechObject {
 	}
 
 	// EcmPod_Tick (0040f184).
-	private static void EcmPodTick(WeaponMount ecm, SimWorld? world) {
+	private void EcmPodTick(WeaponMount ecm, SimWorld? world) {
 		if (ecm.EcmSwitch == ecm.PodButton) {
 			return;
 		}
 
 		ecm.EcmSwitch = ecm.PodButton;
-		world?.Sounds?.Say(ecm.EcmSwitch
-			? Content.SystemMessages.JammingEngaged
-			: Content.SystemMessages.JammingDisabled);
+		if (world != null && CockpitLocal) {
+			world.Sounds?.Say(ecm.EcmSwitch
+				? Content.SystemMessages.JammingEngaged
+				: Content.SystemMessages.JammingDisabled);
+		}
 	}
 
 	// TurboPod_Tick (0040f1f0).
-	private static void TurboPodTick(WeaponMount turbo, SimWorld? world) {
+	private void TurboPodTick(WeaponMount turbo, SimWorld? world) {
 		if (!turbo.PodButton) {
 			turbo.TurboEngaged = false;
 			return;
 		}
 
 		if (!turbo.TurboEngaged) {
-			turbo.EngageTurbo(world, audible: true);
+			turbo.EngageTurbo(world, audible: CockpitLocal);
 		} else if (turbo.Charge < 1) {
 			turbo.TurboEngaged = false;
 			turbo.Charge = 0;

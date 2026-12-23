@@ -20,6 +20,10 @@ public static class CoopRuntime {
 	private static readonly List<int> _pendingSays = [];
 	private static readonly List<int> _pendingCommandSays = [];
 	private static readonly List<CoopSoundEvent> _pendingSounds = [];
+	private static readonly List<(byte Slot, CoopEventKind Kind, int Payload, int Extra)> _pendingCockpit = [];
+	private static readonly List<(int MessageId, int SpeakerIndex)> _pendingSquadSays = [];
+	private static readonly List<(int MessageId, int SpeakerIndex)> _pendingSquadUnsays = [];
+	private static MissionScene? _boundScene;
 	private static int _lastJoinerSelected = WeaponMounts.NoSelection;
 	private static bool _lastJoinerSingleFire;
 	private static bool _awaitingHostWeaponEcho;
@@ -139,7 +143,13 @@ public static class CoopRuntime {
 		_pendingSays.Clear();
 		_pendingCommandSays.Clear();
 		_pendingSounds.Clear();
+		_pendingCockpit.Clear();
+		_pendingSquadSays.Clear();
+		_pendingSquadUnsays.Clear();
+		_boundScene = scene;
 		world.EmitDistantFootfalls = IsHost;
+		CockpitAudio.RemotePlay = IsHost ? NoteRemoteCockpitPlay : null;
+		CockpitAudio.RemoteSay = IsHost ? NoteRemoteCockpitSay : null;
 		_lastJoinerSelected = WeaponMounts.NoSelection;
 		_lastJoinerSingleFire = false;
 		_awaitingHostWeaponEcho = false;
@@ -147,13 +157,22 @@ public static class CoopRuntime {
 		Session?.ClearMissionTraffic();
 		if (Session == null) {
 			scene.LocalPilot = scene.PlayerMech;
+			if (scene.PlayerMech is { } single) {
+				single.CockpitLocal = true;
+			}
+
 			return;
+		}
+
+		if (scene.PlayerMech is { } hostPilot) {
+			hostPilot.CockpitLocal = IsHost;
 		}
 
 		if (IsHost) {
 			foreach (byte slot in Session.OccupiedJoinerSlots) {
 				if (SquadMachine(scene, slot) is { } mate) {
 					mate.HumanPiloted = true;
+					mate.CockpitLocal = false;
 					mate.Weapons.BuildGauges();
 				}
 			}
@@ -161,6 +180,7 @@ public static class CoopRuntime {
 
 		if (IsJoiner && PilotOf(scene) is { IsPlayer: false } joinerMate) {
 			joinerMate.HumanPiloted = true;
+			joinerMate.CockpitLocal = true;
 			joinerMate.Weapons.BuildGauges();
 			_lastJoinerSelected = joinerMate.Weapons.Selected;
 			_lastJoinerSingleFire = joinerMate.Weapons.SingleFire;
@@ -243,6 +263,7 @@ public static class CoopRuntime {
 			}
 
 			mate.HumanPiloted = true;
+			mate.CockpitLocal = false;
 			if (session.LatestInputs.TryGetValue(slot, out var input)) {
 				mate.Controls = input.Controls;
 				mate.MissileState.Steer = input.Steer;
@@ -281,8 +302,10 @@ public static class CoopRuntime {
 
 			if (session.OccupiedJoinerSlots.Contains(slot)) {
 				mate.HumanPiloted = true;
+				mate.CockpitLocal = false;
 			} else if (mate.HumanPiloted) {
 				mate.HumanPiloted = false;
+				mate.CockpitLocal = false;
 			}
 
 			if (mate.HumanPiloted && !mate.Removed && !mate.AwaitingDeployment) {
@@ -300,9 +323,24 @@ public static class CoopRuntime {
 		}
 
 		session.SendSounds(_pendingSounds);
+		foreach (var cue in _pendingCockpit) {
+			session.SendEventTo(cue.Slot, cue.Kind, cue.Payload, cue.Extra);
+		}
+
+		foreach (var say in _pendingSquadSays) {
+			session.SendEvent(CoopEventKind.SquadSay, say.MessageId, say.SpeakerIndex);
+		}
+
+		foreach (var unsay in _pendingSquadUnsays) {
+			session.SendEvent(CoopEventKind.SquadUnsay, unsay.MessageId, unsay.SpeakerIndex);
+		}
+
 		_pendingSays.Clear();
 		_pendingCommandSays.Clear();
 		_pendingSounds.Clear();
+		_pendingCockpit.Clear();
+		_pendingSquadSays.Clear();
+		_pendingSquadUnsays.Clear();
 	}
 
 	/// <summary>Joiner: send input and apply the latest snapshot without ticking.</summary>
@@ -389,11 +427,26 @@ public static class CoopRuntime {
 			PlayRemoteSound(world, sound);
 		}
 
-		foreach (var (kind, payload) in session.PendingEvents) {
+		PresentJoinerCockpit(world, pilot);
+
+		foreach (var (kind, payload, extra) in session.PendingEvents) {
 			if (kind == CoopEventKind.ComputerSay) {
 				world.Sounds?.Say(payload);
 			} else if (kind == CoopEventKind.CommandSay) {
 				world.Sounds?.CommandSay(payload);
+			} else if (kind == CoopEventKind.CockpitPlay) {
+				world.Sounds?.Play(payload);
+			} else if (kind == CoopEventKind.CockpitSay) {
+				world.Sounds?.Say(payload);
+			} else if (kind == CoopEventKind.SquadSay) {
+				if (world.Objects.FirstOrDefault(obj => obj.ListIndex == extra) is { } speaker) {
+					world.Sounds?.SquadSay(payload, speaker);
+				}
+			} else if (kind == CoopEventKind.SquadUnsay) {
+				object? speaker = extra >= 0
+					? world.Objects.FirstOrDefault(obj => obj.ListIndex == extra)
+					: null;
+				world.Sounds?.SquadUnsay(payload, speaker);
 			} else if (kind == CoopEventKind.MissionEnd) {
 				var ending = (MissionStatus)payload;
 				world.Mission.NoteMatchEnd(quitGame: false, ending);
@@ -403,6 +456,7 @@ public static class CoopRuntime {
 			} else if (kind == CoopEventKind.SlotReclaimed) {
 				if (SquadMachine(scene, (byte)payload) is { } dropped) {
 					dropped.HumanPiloted = false;
+					dropped.CockpitLocal = false;
 				}
 			}
 		}
@@ -437,6 +491,26 @@ public static class CoopRuntime {
 		int sourceIndex = source is SimObject obj ? obj.ListIndex : -1;
 		_pendingSounds.Add(new CoopSoundEvent(op, id, position.X, position.Y, position.Z, rate, sourceIndex,
 			reach != null, reach?.Volume ?? 0, reach?.MinRange ?? -1, reach?.MaxRange ?? 0));
+	}
+
+	/// <summary>Records a squad radio line the host should replicate.</summary>
+	public static void NoteSquadSay(int messageId, object speaker) {
+		if (!IsHost) {
+			return;
+		}
+
+		int index = speaker is SimObject obj ? obj.ListIndex : -1;
+		_pendingSquadSays.Add((messageId, index));
+	}
+
+	/// <summary>Records a squad radio withdraw the host should replicate.</summary>
+	public static void NoteSquadUnsay(int messageId, object? speaker) {
+		if (!IsHost) {
+			return;
+		}
+
+		int index = speaker is SimObject obj ? obj.ListIndex : -1;
+		_pendingSquadUnsays.Add((messageId, index));
 	}
 
 	/// <summary>Records a computer line the host should replicate.</summary>
@@ -499,6 +573,12 @@ public static class CoopRuntime {
 		_currentSnapshot = null;
 		_loggedFailedSnapshot = null;
 		_pendingSounds.Clear();
+		_pendingCockpit.Clear();
+		_pendingSquadSays.Clear();
+		_pendingSquadUnsays.Clear();
+		_boundScene = null;
+		CockpitAudio.RemotePlay = null;
+		CockpitAudio.RemoteSay = null;
 		_lastJoinerSelected = WeaponMounts.NoSelection;
 		_lastJoinerSingleFire = false;
 		_awaitingHostWeaponEcho = false;
@@ -518,6 +598,9 @@ public static class CoopRuntime {
 			? world.Objects.FirstOrDefault(obj => obj.ListIndex == sound.SourceIndex)
 			: null;
 		switch (sound.Op) {
+			case CoopSoundOp.Play:
+				sounds.Play(sound.Id);
+				break;
 			case CoopSoundOp.PlayAt:
 				sounds.PlayAt(sound.Id, position, reach, source);
 				break;
@@ -543,6 +626,51 @@ public static class CoopRuntime {
 			? mate.Position.ApproxDistanceTo(target.Position)
 			: 0;
 		mate.Weapons.PerFrameUpdate(targetRange, mate.MissileState.Flown);
+	}
+
+	private static void NoteRemoteCockpitPlay(MechObject mech, int id) {
+		if (SlotOf(mech) is { } slot) {
+			_pendingCockpit.Add((slot, CoopEventKind.CockpitPlay, id, 0));
+		}
+	}
+
+	private static void NoteRemoteCockpitSay(MechObject mech, int messageId) {
+		if (SlotOf(mech) is { } slot) {
+			_pendingCockpit.Add((slot, CoopEventKind.CockpitSay, messageId, 0));
+		}
+	}
+
+	private static byte? SlotOf(MechObject mech) {
+		if (_boundScene == null) {
+			return null;
+		}
+
+		for (byte slot = 1; slot <= 3; slot++) {
+			if (ReferenceEquals(SquadMachine(_boundScene, slot), mech)) {
+				return slot;
+			}
+		}
+
+		return null;
+	}
+
+	/// <summary>
+	/// Joiner-local cockpit audio the snapshot cannot carry: lock tones from the local target,
+	/// inbound missiles and flybys against this camera, and the RAZOR engine note.
+	/// </summary>
+	private static void PresentJoinerCockpit(SimWorld world, MechObject? pilot) {
+		pilot?.PresentLockTone(world);
+		if (pilot is { Flight: not null }) {
+			pilot.UpdateEngineNote(world);
+		}
+
+		foreach (var rocket in world.RocketsInFlight) {
+			rocket.InboundWarningTick(world);
+		}
+
+		foreach (var flyer in world.Objects.OfType<FlyerObject>()) {
+			flyer.UpdateFlybySound(world);
+		}
 	}
 
 	private static byte[] ReadOrEmpty(string path) => File.Exists(path) ? File.ReadAllBytes(path) : [];

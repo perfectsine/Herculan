@@ -432,7 +432,10 @@ public sealed class SimWorld {
 	public long TickCount { get; private set; }
 
 	/// <summary>Sets <see cref="TickCount"/> from a co-op snapshot. This is HERCULAN's own path.</summary>
-	internal void ApplyNetworkTickCount(long tickCount) => TickCount = tickCount;
+	internal void ApplyNetworkTickCount(long tickCount) {
+		TickCount = tickCount;
+		ElapsedMilliseconds = tickCount * 1000.0 / TicksPerSecond;
+	}
 
 	/// <summary>Replaces the travelling shots and beam tracers with the host's, for a joiner drawing from snapshots.</summary>
 	internal void ReplaceNetworkShots(List<Projectile> projectiles, List<Rocket> rockets, List<BeamTracer> tracers) {
@@ -768,6 +771,7 @@ public sealed class SimWorld {
 		ClearHumanMissileTriggers();
 
 		PollHumanPilots(frozen: true);
+		TickHumanMatePods();
 
 		if (PlayerMech is { Removed: false, Destroyed: false } pilot) {
 			Mission.Poll(this, pilot);
@@ -878,6 +882,7 @@ public sealed class SimWorld {
 		// and trigger act on a machine that has already moved this tick. Retail polls LocalPlayerMech
 		// alone; co-op also polls every human-flown squadmate.
 		PollHumanPilots(frozen: false);
+		TickHumanMatePods();
 
 		// The mission's timers, then its triggers. Sim_MainTick runs ActionTimers_Tick (00426b48) and
 		// Actions_EvaluateTriggers back to back and -- the part that is easy to get backwards --
@@ -959,6 +964,21 @@ public sealed class SimWorld {
 		for (int i = 0; i < _objects.Count; i++) {
 			if (_objects[i] is MechObject mech) {
 				mech.MissileState.Flown = false;
+			}
+		}
+	}
+
+	/// <summary>
+	/// Ticks ECM and turbo on every human-flown squadmate. The host cockpit's
+	/// <c>Player_PerFrameCockpitUpdate</c> only pods the machine this process flies, so without
+	/// this a joiner's pod buttons never reach the jammer or the turbo. Presentation stays on
+	/// the joiner's own cockpit. This is HERCULAN's own path.
+	/// </summary>
+	private void TickHumanMatePods() {
+		for (int i = 0; i < _objects.Count; i++) {
+			if (_objects[i] is MechObject { Removed: false, AwaitingDeployment: false, HumanPiloted: true } mate
+					&& !ReferenceEquals(mate, PlayerMech)) {
+				mate.PodTick(this);
 			}
 		}
 	}

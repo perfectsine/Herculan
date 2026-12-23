@@ -111,7 +111,7 @@ public sealed class CoopProtocolTests {
 
 	[Fact]
 	public void CareerHangarAndDebriefRoundTrip() {
-		Assert.Equal(7, CoopProtocol.Version);
+		Assert.Equal(8, CoopProtocol.Version);
 
 		var career = new CoopCareerState(true, 1, [1, 2, 3], [4], [5, 6], [7, 8, 9]);
 		byte[] careerBytes = CoopProtocol.WriteCareerState(career);
@@ -148,6 +148,15 @@ public sealed class CoopProtocolTests {
 		using (var reader = Reader(soundBytes)) {
 			Assert.Equal(CoopMessage.Sounds, (CoopMessage)reader.ReadByte());
 			Assert.Equal(sounds, CoopProtocol.ReadSounds(reader));
+		}
+
+		byte[] eventBytes = CoopProtocol.WriteEvent(CoopEventKind.SquadSay, 0x12, 4);
+		using (var reader = Reader(eventBytes)) {
+			Assert.Equal(CoopMessage.Event, (CoopMessage)reader.ReadByte());
+			var parsed = CoopProtocol.ReadEvent(reader);
+			Assert.Equal(CoopEventKind.SquadSay, parsed.Kind);
+			Assert.Equal(0x12, parsed.Payload);
+			Assert.Equal(4, parsed.Extra);
 		}
 	}
 

@@ -124,10 +124,6 @@ public sealed partial class MechObject {
 	/// acquisition blip.</para>
 	/// </summary>
 	private void LockToneTick(SimWorld world) {
-		if (world.Sounds is not { } sounds) {
-			return;
-		}
-
 		if (LockAcquired) {
 			_lockToneWasLocked = true;
 
@@ -137,7 +133,7 @@ public sealed partial class MechObject {
 			}
 
 			if (!_lockToneSounded) {
-				sounds.Play(SoundId.LockTone);
+				CockpitAudio.Play(world, this, SoundId.LockTone);
 				_lockToneSounded = true;
 			}
 
@@ -145,14 +141,28 @@ public sealed partial class MechObject {
 		}
 
 		if (_lockToneWasLocked) {
-			sounds.Play(SoundId.LockLost);
+			CockpitAudio.Play(world, this, SoundId.LockLost);
 			_lockToneWasLocked = false;
 			return;
 		}
 
 		if (TargetChanged) {
-			sounds.Play(SoundId.TargetSelect);
+			CockpitAudio.Play(world, this, SoundId.TargetSelect);
 		}
+	}
+
+	/// <summary>
+	/// Joiner presentation of <see cref="LockToneTick"/>. A joiner does not tick the sim, so the
+	/// host's lock audio never reaches this cockpit unless this process plays it from the
+	/// snapshot's <see cref="LockAcquired"/> and the local target change. This is HERCULAN's own path.
+	/// </summary>
+	internal void PresentLockTone(SimWorld world) {
+		if (Target == null) {
+			return;
+		}
+
+		LockToneTick(world);
+		TargetChanged = false;
 	}
 
 	/// <summary>Whether the given missile subtype currently holds lock on <see cref="SimObject.Target"/>.</summary>
@@ -248,9 +258,9 @@ public sealed partial class MechObject {
 			clearTargetChanged = true;
 		}
 
-		// Both arms above fall into this one. Only the locally-piloted machine has a lamp or a
-		// cockpit to sound a tone in, so the original computes neither for anything else — an AI
-		// machine's lamp stays clear all mission.
+		// Both arms above fall into this one. Only a human-flown machine has a lamp; an AI
+		// machine's lamp stays clear all mission. The lock audio is this process's cockpit only
+		// on the host tick — a joiner plays it from <see cref="PresentLockTone"/>.
 		if (!LocallyPiloted) {
 			return;
 		}
@@ -265,7 +275,9 @@ public sealed partial class MechObject {
 			? Weapons.AnyLocked
 			: Weapons.Locked(armedType);
 
-		LockToneTick(world);
+		if (CockpitLocal) {
+			LockToneTick(world);
+		}
 	}
 
 	/// <summary>

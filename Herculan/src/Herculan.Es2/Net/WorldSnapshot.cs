@@ -73,6 +73,8 @@ public static class WorldSnapshot {
 				writer.Write(mech.LockAcquired);
 				writer.Write(mech.HumanPiloted);
 				writer.Write(mech.Scanner);
+				writer.Write(mech.ShieldsDownAlert);
+				writer.Write(mech.CockpitHits);
 				writer.Write(mech.MissileState.Flown);
 				writer.Write(mech.MissileState.Struck);
 				writer.Write(RocketIndex(world, mech.MissileState.Missile));
@@ -298,6 +300,8 @@ public static class WorldSnapshot {
 				}
 
 				mech.ApplyNetworkScanner(state.Scanner);
+				mech.ShieldsDownAlert = state.ShieldsDownAlert;
+				mech.ApplyNetworkCockpitHits(state.CockpitHits);
 				mech.ApplyNetworkAnimation(record.Locomotion);
 				pendingLocks.Add((mech, state));
 			} else if (obj is BaseObject structure) {
@@ -421,6 +425,8 @@ public static class WorldSnapshot {
 		bool lockAcquired = reader.ReadBoolean();
 		bool humanPiloted = reader.ReadBoolean();
 		bool scanner = reader.ReadBoolean();
+		bool shieldsDownAlert = reader.ReadBoolean();
+		int cockpitHits = reader.ReadInt32();
 		bool flown = reader.ReadBoolean();
 		bool struck = reader.ReadBoolean();
 		int missileRocketIndex = reader.ReadInt32();
@@ -431,7 +437,7 @@ public static class WorldSnapshot {
 
 		return new MechState(immobilised, speed, throttle, torsoTwist, torsoPitch, energy, shieldFront, shieldRear,
 			selected, humanPiloted, scanner, shieldBalance, group, autoTrack, singleFire, lockAcquired, flown,
-			struck, missileRocketIndex, missileLock);
+			struck, missileRocketIndex, missileLock, shieldsDownAlert, cockpitHits);
 	}
 
 	private static void WriteCellFrames(BinaryWriter writer, ShapeCellFrames? frames) {
@@ -788,5 +794,6 @@ public static class WorldSnapshot {
 		short TorsoTwist, short TorsoPitch, short Energy, short ShieldFront, short ShieldRear,
 		int Selected, bool HumanPiloted, bool Scanner, short ShieldBalance = 0, int Group = 0,
 		bool AutoTrack = false, bool SingleFire = false, bool LockAcquired = false, bool Flown = false,
-		bool Struck = false, int MissileRocketIndex = -1, bool[]? MissileLock = null);
+		bool Struck = false, int MissileRocketIndex = -1, bool[]? MissileLock = null,
+		bool ShieldsDownAlert = false, int CockpitHits = 0);
 }

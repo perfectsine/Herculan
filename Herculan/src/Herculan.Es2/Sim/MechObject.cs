@@ -187,6 +187,20 @@ public sealed partial class MechObject : SimObject {
 	public override bool LocallyPiloted => IsPlayer || HumanPiloted;
 
 	/// <summary>
+	/// Whether this process's cockpit belongs to this machine. Cockpit tones, computer warnings
+	/// and the lock audio play only here. In single-player this follows <see cref="IsPlayer"/>.
+	/// In co-op the host's is the player and a joiner's is the squadmate they fly; a human-flown
+	/// squadmate on the host is <see cref="LocallyPiloted"/> without being cockpit-local.
+	/// This is HERCULAN's own flag.
+	/// </summary>
+	public bool CockpitLocal {
+		get => _cockpitLocal ?? IsPlayer;
+		set => _cockpitLocal = value;
+	}
+
+	private bool? _cockpitLocal;
+
+	/// <summary>
 	/// This machine's flown electro-optical missile, when a human is flying it. The host's is also
 	/// <see cref="SimWorld.PlayerMissile"/>.
 	/// </summary>

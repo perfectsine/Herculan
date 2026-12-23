@@ -535,8 +535,8 @@ public sealed partial class MechObject : IFlightBody {
 	/// of the sky screams as loudly as one running flat out. Only the player's machine has a hum
 	/// (<see cref="Audio.GameAudio.PowerUp"/>), and a destroyed one is silenced.
 	/// </summary>
-	private void UpdateEngineNote(SimWorld world) {
-		if (!LocallyPiloted || world.Sounds is not { } sounds) {
+	internal void UpdateEngineNote(SimWorld world) {
+		if (!CockpitLocal || world.Sounds is not { } sounds) {
 			return;
 		}
 

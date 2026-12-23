@@ -69,7 +69,7 @@ public sealed class CoopSession : IDisposable {
 	public byte[]? LatestSnapshot { get; private set; }
 
 	/// <summary>Events received since the last take.</summary>
-	public List<(CoopEventKind Kind, int Payload)> PendingEvents { get; } = [];
+	public List<(CoopEventKind Kind, int Payload, int Extra)> PendingEvents { get; } = [];
 
 	/// <summary>Inputs received from joiners, keyed by slot.</summary>
 	public Dictionary<byte, CoopInput> LatestInputs { get; } = [];
@@ -264,7 +264,7 @@ public sealed class CoopSession : IDisposable {
 	}
 
 	/// <summary>Sends an event to every joiner.</summary>
-	public void SendEvent(CoopEventKind kind, int payload) {
+	public void SendEvent(CoopEventKind kind, int payload, int extra = 0) {
 		if (Role != CoopRole.Host) {
 			return;
 		}
@@ -273,7 +273,20 @@ public sealed class CoopSession : IDisposable {
 			MatchPaused = payload != 0;
 		}
 
-		SendToAll(CoopProtocol.WriteEvent(kind, payload), DeliveryMethod.ReliableOrdered);
+		SendToAll(CoopProtocol.WriteEvent(kind, payload, extra), DeliveryMethod.ReliableOrdered);
+	}
+
+	/// <summary>Sends an event to one joiner slot.</summary>
+	public void SendEventTo(byte slot, CoopEventKind kind, int payload, int extra = 0) {
+		if (Role != CoopRole.Host || !_slotPeers.TryGetValue(slot, out var peer)) {
+			return;
+		}
+
+		try {
+			peer.Send(CoopProtocol.WriteEvent(kind, payload, extra), DeliveryMethod.ReliableOrdered);
+		} catch (TooBigPacketException) {
+			LastError = "A co-op packet exceeded the UDP size limit.";
+		}
 	}
 
 	/// <summary>Takes the pending handoff.</summary>

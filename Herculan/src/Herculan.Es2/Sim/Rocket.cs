@@ -317,8 +317,8 @@ public sealed class Rocket {
 	/// warning is a cockpit tone, played through <c>Sound_Play</c>, not a positional sound. See
 	/// docs/retail/simulation/rockets.md ("Flight").
 	/// </summary>
-	private void InboundWarningTick(SimWorld world) {
-		if (Owner is { LocallyPiloted: true }) {
+	internal void InboundWarningTick(SimWorld world) {
+		if (Owner is MechObject { CockpitLocal: true }) {
 			return;
 		}
 

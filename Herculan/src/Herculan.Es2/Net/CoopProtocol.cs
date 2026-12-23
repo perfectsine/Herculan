@@ -68,6 +68,18 @@ public enum CoopEventKind : byte {
 
 	/// <summary>A mission computer line the host posted with <c>CommandSay</c>.</summary>
 	CommandSay = 5,
+
+	/// <summary>A cockpit tone that belongs to this joiner's machine.</summary>
+	CockpitPlay = 6,
+
+	/// <summary>A computer line that belongs to this joiner's machine.</summary>
+	CockpitSay = 7,
+
+	/// <summary>A squad radio line the host posted. Extra is the speaker's list index.</summary>
+	SquadSay = 8,
+
+	/// <summary>A squad radio withdraw. Extra is the speaker's list index, or -1.</summary>
+	SquadUnsay = 9,
 }
 
 /// <summary>Who this process is in a co-op session.</summary>
@@ -231,6 +243,9 @@ public enum CoopSoundOp : byte {
 
 	/// <summary><see cref="ISoundSink.SetPitch"/>.</summary>
 	SetPitch = 4,
+
+	/// <summary><see cref="ISoundSink.Play"/>, for a non-positional loop joiners must start.</summary>
+	Play = 5,
 }
 
 /// <summary>One positional sound the host tick played, for joiners to hear from their own camera.</summary>
@@ -252,9 +267,9 @@ public readonly record struct CoopSoundEvent(CoopSoundOp Op, int Id, int X, int 
 public static class CoopProtocol {
 	/// <summary>
 	/// The protocol this build speaks. A mismatch is refused at <see cref="CoopMessage.Hello"/>.
-	/// Version 7 is the 60 Hz tick with a snapshot every tick.
+	/// Version 8 carries cockpit cues, squad radio and the extra snapshot latches.
 	/// </summary>
-	public const ushort Version = 7;
+	public const ushort Version = 8;
 
 	/// <summary>The default UDP port.</summary>
 	public const int DefaultPort = 7777;
@@ -569,18 +584,19 @@ public static class CoopProtocol {
 	}
 
 	/// <summary>Writes an Event.</summary>
-	public static byte[] WriteEvent(CoopEventKind kind, int payload) {
+	public static byte[] WriteEvent(CoopEventKind kind, int payload, int extra = 0) {
 		using var stream = new MemoryStream();
 		using var writer = new BinaryWriter(stream);
 		writer.Write((byte)CoopMessage.Event);
 		writer.Write((byte)kind);
 		writer.Write(payload);
+		writer.Write(extra);
 		return stream.ToArray();
 	}
 
 	/// <summary>Reads an Event.</summary>
-	public static (CoopEventKind Kind, int Payload) ReadEvent(BinaryReader reader) =>
-		((CoopEventKind)reader.ReadByte(), reader.ReadInt32());
+	public static (CoopEventKind Kind, int Payload, int Extra) ReadEvent(BinaryReader reader) =>
+		((CoopEventKind)reader.ReadByte(), reader.ReadInt32(), reader.ReadInt32());
 
 	/// <summary>Writes a sound batch.</summary>
 	public static byte[] WriteSounds(IReadOnlyList<CoopSoundEvent> sounds) {
