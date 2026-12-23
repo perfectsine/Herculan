@@ -124,7 +124,7 @@ public sealed class PlayerCockpitUpdate(CockpitDisplays displays, CockpitView vi
 			// clears); the floating repeater calls that same slot itself while F4 is not. Exactly one
 			// of them runs per frame in the original, so the list is always a frame old at most.
 			Scanner = MfdScanner.Build(pilotMech, scene.World?.Objects,
-				scene.Targeting?.Selected, hudState.Scanner),
+				scene.Targeting?.Selected, hudState.Scanner, scene.World?.Tweaks),
 
 			// The NAV MAP's paint re-centres on the machine every frame it runs, and blits the same
 			// raster the command display does.

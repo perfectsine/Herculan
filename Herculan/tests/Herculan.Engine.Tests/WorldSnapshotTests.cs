@@ -222,8 +222,9 @@ public sealed class WorldSnapshotTests : IDisposable {
 
 		var joinerRadar = MfdScanner.Build(copy.World.Objects.OfType<MechObject>()
 				.First(mech => mech.ListIndex == mate.ListIndex),
-			copy.World.Objects, selected: null, MfdScannerState.Empty);
-		var hostRadar = MfdScanner.Build(mate, scene.World.Objects, selected: null, MfdScannerState.Empty);
+			copy.World.Objects, selected: null, MfdScannerState.Empty, copy.World.Tweaks);
+		var hostRadar = MfdScanner.Build(mate, scene.World.Objects, selected: null, MfdScannerState.Empty,
+			scene.World.Tweaks);
 		Assert.Equal(hostRadar.Contacts.Count, joinerRadar.Contacts.Count);
 		Assert.Equal(scene.World.Effects.ImpactEffects.Count, copy.World.Effects.ImpactEffects.Count);
 		Assert.Equal(scene.World.Effects.DebrisInFlight.Count, copy.World.Effects.DebrisInFlight.Count);

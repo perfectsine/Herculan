@@ -679,9 +679,9 @@ internal sealed class MfdPainter {
 		blitDevice(MfdScanner.Bank, MfdScanner.DiscFrame, discLeft, discTop);
 
 		int worldPerPixel = scanner.WorldUnitsPerPixel;
-		if (scanner.Passive && MfdScanner.PassiveRingRange < scanner.Range
+		if (scanner.Passive && scanner.PassiveRingRange < scanner.Range
 			&& hud.LogicalColor(MfdScanner.PassiveRingColorId) is { } ring) {
-			int radius = MfdScanner.PassiveRingRange / worldPerPixel;
+			int radius = scanner.PassiveRingRange / worldPerPixel;
 			RasterPrimitives.AddEllipseOutline(centerX, centerY, radius, radius, ring, fillRect);
 		}
 

@@ -52,7 +52,7 @@ tweak.enhanced_structures.description   Draw bases and structure vehicles from h
 tweak.terrain_flora.display_name  Terrain flora
 tweak.terrain_flora.description   Scatter plants over open ground, matching the theater. Retail draws none. Pads, roads, steep faces and the ground around structures stay clear. Replacement cards can be placed in ENHANCED\flora beside the executable or under the install. The mission itself stays as it is.
 tweak.extended_terrain_distance.display_name  Extended terrain distance
-tweak.extended_terrain_distance.description   Draw and fog the ground half again as far as TERRAIN DISTANCE selects. Retail MAXIMUM reaches 14 cells; this raises that to 21. Takes effect on the next mission load.
+tweak.extended_terrain_distance.description   Draw and fog the ground half again as far as TERRAIN DISTANCE selects. Retail MAXIMUM reaches 14 cells; this raises that to 21. Enemy HERCs also see, engage, and take targets half again as far. Terrain takes effect on the next mission load.
 tweak.clearer_squad_orders.display_name  Clearer squad orders
 tweak.clearer_squad_orders.description   FLASH COMM marks each order as ALL or ONE, F7 names the selected squadmate on the message row, and each comm box shows the standing order. Retail does not say who will hear a FLASH COMM row, F7 does not name the recipient, and the OBJECTIVE line reports what the pilot is doing rather than what they were told.
 tweak.squadmates_join_fight.display_name  Squadmates join the fight

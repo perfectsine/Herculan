@@ -208,7 +208,10 @@ public static class Es2TweakSettingDefinitions {
 	/// <summary>
 	/// Draw and fog the mission half again as far as TERRAIN DISTANCE selects. Retail's MAXIMUM
 	/// radius is 14 cells; this raises every setting by 50%, so MAXIMUM reaches 21 cells. The far
-	/// clip, the fog and the object draw distances move together. See <see cref="Terrain.TerrainDetail"/>.
+	/// clip, the fog and the object draw distances move together. Enemy HERCs also see, share
+	/// contacts, engage, and take ordinary targets half again as far, so a machine that drops or
+	/// walks in still triggers at the new horizon. See <see cref="Terrain.TerrainDetail"/> and
+	/// <see cref="Sim.Detection"/>.
 	/// </summary>
 	public static readonly TweakSettingDefinition<bool> ExtendedTerrainDistance = new("tweak.extended_terrain_distance", TweakCategory.Cosmetic, defaultValue: false, recommendedValue: false);
 	#endregion

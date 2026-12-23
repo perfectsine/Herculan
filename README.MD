@@ -142,7 +142,7 @@ These Earthsiege 2 tweaks are on by default. The simulation stays the same. Turn
 - **Enhanced HERCs** draws a chassis from a remeshed glTF. The build ships each chassis in `ENHANCED\hercs\<NAME>\` as `<NAME>.gltf`, with its `.bin` and `.png` beside it. A missing remesh falls back to the original mesh. Hardpoints and damage cells stay as they are. Fitted weapons keep the original palette shading.
 - **Enhanced structures** draws bases and structure vehicles from higher-resolution colour textures. The build ships replacement frames in `ENHANCED\structures\<bank>\` beside the executable, one folder per structure bank (`BASETEX`, `VEHTEX`, `RAZORTEX`), as numbered PNG frames. If the build has no pack, a folder of the same name under the Earthsiege 2 install is used. Without either, the original structure textures are enlarged. Lattice cutouts stay holes.
 - **Terrain flora** scatters plants over open ground. Optional replacement cards go in `ENHANCED\flora\<bank>\` beside the executable, or under the install if the build has none.
-- **Extended terrain distance** draws and fogs the ground half again as far as the TERRAIN DISTANCE setting.
+- **Extended terrain distance** draws and fogs the ground half again as far as the TERRAIN DISTANCE setting. Enemy HERCs also see, engage, and take targets half again as far.
 
 The engine reads `ENHANCED` beside the executable first, then the Earthsiege 2 install. It does not write either folder. Lunar maps have no replacement terrain frames yet, so Enhanced terrain enlarges the original Moon ground.
 

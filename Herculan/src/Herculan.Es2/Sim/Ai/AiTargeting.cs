@@ -162,7 +162,7 @@ public static class AiTargeting {
 			}
 
 			int range = self.Position.ApproxDistanceTo(candidate.Position);
-			if (range > (designated ? DesignatedRange : OrdinaryRange)) {
+			if (range > (designated ? DesignatedRange : Detection.Scale(world, OrdinaryRange))) {
 				continue;
 			}
 
@@ -180,7 +180,7 @@ public static class AiTargeting {
 
 			int score = SimMath.Q10Multiply(BearingWeight, bearingTerm);
 
-			if (range < ProximityRange) {
+			if (range < Detection.Scale(world, ProximityRange)) {
 				int divisor = System.Math.Max(range >> 12, 1);
 				score = System.Math.Max(score, bearingTerm / divisor);
 			}

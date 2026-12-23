@@ -1,4 +1,6 @@
+using Herculan.Engine.Settings;
 using Herculan.Es2.Content;
+using Herculan.Es2.Settings;
 using HercWorks.Core.Data.File.Cfg;
 
 namespace Herculan.Es2.Terrain;
@@ -41,6 +43,24 @@ public static class TerrainDetail {
 
 	/// <summary>The denominator of <see cref="ExtendedNumerator"/>.</summary>
 	public const int ExtendedDenominator = 2;
+
+	/// <summary>
+	/// Whether <paramref name="tweaks"/> has the extended-distance tweak on. A missing catalog
+	/// reads as off, matching <see cref="Es2TweakSettingDefinitions.ExtendedTerrainDistance"/>'s
+	/// default.
+	/// </summary>
+	/// <param name="tweaks">The world's tweak settings, or null for retail ranges.</param>
+	public static bool Extended(TweakSettings? tweaks) =>
+		tweaks?.GetSettingValue(Es2TweakSettingDefinitions.ExtendedTerrainDistance) == true;
+
+	/// <summary>
+	/// Raises a retail world-unit range by the same half the draw radius grows, when
+	/// <paramref name="extended"/> is on. This is HERCULAN's own scale, not a retail value.
+	/// </summary>
+	/// <param name="range">The retail range in world units.</param>
+	/// <param name="extended">Whether the extended-distance tweak is on.</param>
+	public static int ScaleRange(int range, bool extended) =>
+		extended ? range * ExtendedNumerator / ExtendedDenominator : range;
 
 	/// <summary>
 	/// The draw radius one setting selects, in cells, with the shift-15 correction applied — the

@@ -1,4 +1,7 @@
+using Herculan.Engine.Settings;
 using Herculan.Es2.Settings;
+using Herculan.Es2.Sim;
+using Herculan.Es2.Sim.Ai;
 using Herculan.Es2.Terrain;
 using Xunit;
 
@@ -30,5 +33,35 @@ public sealed class TerrainDetailTests {
 	[InlineData(2, 15, 10)]
 	public void ExtendedRadiiAreHalfAgain(int level, int cellSizeShift, int expected) {
 		Assert.Equal(expected, TerrainDetail.RadiusFor(level, cellSizeShift, extended: true));
+	}
+
+	[Theory]
+	[InlineData(50000, false, 50000)]
+	[InlineData(80000, false, 80000)]
+	[InlineData(100000, false, 100000)]
+	[InlineData(50000, true, 75000)]
+	[InlineData(80000, true, 120000)]
+	[InlineData(100000, true, 150000)]
+	[InlineData(200000, true, 300000)]
+	public void ExtendedRangesAreHalfAgain(int retail, bool extended, int expected) {
+		Assert.Equal(expected, TerrainDetail.ScaleRange(retail, extended));
+	}
+
+	[Fact]
+	public void MissingTweaksKeepRetailRanges() {
+		Assert.False(TerrainDetail.Extended(null));
+		Assert.Equal(80000, Detection.Scale((TweakSettings?)null, 80000));
+	}
+
+	[Fact]
+	public void TheTweakRaisesSensorRanges() {
+		var tweaks = new TweakSettings(Es2TweakSettingDefinitions.All, Es2TweakSettingDefinitions.FileName);
+		Assert.Equal(80000, Detection.Scale(tweaks, Detection.EngagementRange + 30000));
+
+		tweaks.SetSettingValue(Es2TweakSettingDefinitions.ExtendedTerrainDistance, true);
+		Assert.True(TerrainDetail.Extended(tweaks));
+		Assert.Equal(75000, Detection.Scale(tweaks, Detection.EngagementRange));
+		Assert.Equal(120000, Detection.Scale(tweaks, 80000));
+		Assert.Equal(150000, Detection.Scale(tweaks, AiTargeting.OrdinaryRange));
 	}
 }

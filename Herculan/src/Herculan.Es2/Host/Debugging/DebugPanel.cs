@@ -229,10 +229,11 @@ sealed class DebugPanel(DebugOptions options, DebugProbes probes) : IMenuBarPane
 			// rather than leaving a row of zeroes: a hostile has to be a held contact or painted by
 			// somebody's radar before Enter can do anything with it.
 			if (nearest != null) {
+				int radarTargetingRange = Detection.Scale(context.World, Detection.RadarTargetingRange);
 				string reason = pilotMech.Detects(nearest)
-						|| (nearest.RadarVisible && nearestDistance < Detection.RadarTargetingRange)
+						|| (nearest.RadarVisible && nearestDistance < radarTargetingRange)
 					? "selectable"
-					: nearestDistance >= Detection.RadarTargetingRange ? "out of every sensor range"
+					: nearestDistance >= radarTargetingRange ? "out of every sensor range"
 					: pilotMech.Scanner ? "no line of sight" : "unknown — radar is PASSIVE";
 
 				ImGui.Text($"  nearest hostile {Describe(nearest)} at "

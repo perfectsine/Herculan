@@ -1,6 +1,8 @@
 using Herculan.Engine.Numerics;
+using Herculan.Engine.Settings;
 using Herculan.Es2.Content;
 using Herculan.Es2.Sim;
+using Herculan.Es2.Terrain;
 using Herculan.Es2.World;
 
 namespace Herculan.Es2.Cockpit;
@@ -50,7 +52,8 @@ public readonly record struct MfdScannerState(
 	int TargetContact,
 	int TargetRangeMetres,
 	int RangeIndex,
-	bool Passive) {
+	bool Passive,
+	bool ExtendedRange = false) {
 
 	/// <summary>What the display holds before a machine is flown: no contacts, longest range, passive.</summary>
 	public static MfdScannerState Empty { get; } = new(
@@ -67,7 +70,15 @@ public readonly record struct MfdScannerState(
 	public IReadOnlyList<MfdContact> Plotted => Contacts ?? Array.Empty<MfdContact>();
 
 	/// <summary>The display range in world units — <c>MfdDisplay+0xbd</c>.</summary>
-	public int Range => MfdScanner.Ranges[Math.Clamp(RangeIndex, 0, MfdScanner.Ranges.Length - 1)];
+	public int Range => TerrainDetail.ScaleRange(
+		MfdScanner.Ranges[Math.Clamp(RangeIndex, 0, MfdScanner.Ranges.Length - 1)], ExtendedRange);
+
+	/// <summary>
+	/// The passive-range ring in world units. Retail draws
+	/// <see cref="MfdScanner.PassiveRingRange"/>; the extended-distance tweak raises it with the
+	/// rest of the sensor ranges.
+	/// </summary>
+	public int PassiveRingRange => TerrainDetail.ScaleRange(MfdScanner.PassiveRingRange, ExtendedRange);
 
 	/// <summary>
 	/// World units one device pixel of the plot covers: the paint's own
@@ -317,13 +328,24 @@ public static class MfdScanner {
 	/// <param name="objects">The live object list.</param>
 	/// <param name="selected">The current target, whose blip gets the bracket and whose range fills <c>TRG:</c>.</param>
 	/// <param name="previous">Last frame's state, for the range index and the sticky <c>TRG:</c> value.</param>
+	/// <param name="tweaks">
+	/// The world's tweaks. When the extended-distance tweak is on, the three display ranges grow
+	/// with the sensor ranges. Null keeps retail ranges.
+	/// </param>
 	public static MfdScannerState Build(SimObject? viewer, IReadOnlyList<SimObject>? objects,
-			SimObject? selected, MfdScannerState previous) {
+			SimObject? selected, MfdScannerState previous, TweakSettings? tweaks = null) {
+		bool extended = TerrainDetail.Extended(tweaks);
 		if (viewer == null || objects == null) {
-			return previous with { Contacts = Array.Empty<MfdContact>(), TargetContact = -1 };
+			return previous with {
+				Contacts = Array.Empty<MfdContact>(),
+				TargetContact = -1,
+				ExtendedRange = extended,
+			};
 		}
 
-		int range = previous.Range;
+		int range = TerrainDetail.ScaleRange(
+			MfdScanner.Ranges[Math.Clamp(previous.RangeIndex, 0, MfdScanner.Ranges.Length - 1)],
+			extended);
 		short inverse = unchecked((short)-(short)viewer.Heading);
 		short cos = SimTrig.Cos(inverse);
 		short sin = SimTrig.Sin(inverse);
@@ -380,6 +402,7 @@ public static class MfdScanner {
 			TargetContact = targetContact,
 			TargetRangeMetres = targetRange,
 			Passive = !viewer.ScannerActive,
+			ExtendedRange = extended,
 		};
 	}
 

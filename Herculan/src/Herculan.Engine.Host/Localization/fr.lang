@@ -52,7 +52,7 @@ tweak.enhanced_structures.description   Dessine les bases et les véhicules de s
 tweak.terrain_flora.display_name  Flore du terrain
 tweak.terrain_flora.description   Disperse des plantes sur le sol ouvert, selon le théâtre. Le jeu original n'en dessine aucune. Les aires, les routes, les pentes raides et le sol autour des structures restent dégagés. Des cartes de remplacement peuvent être placées dans ENHANCED\flora à côté de l'exécutable ou sous l'installation. La mission elle-même reste inchangée.
 tweak.extended_terrain_distance.display_name  Distance de terrain étendue
-tweak.extended_terrain_distance.description   Dessine et embrume le sol une fois et demie plus loin que DISTANCE DU TERRAIN. MAXIMUM d'origine atteint 14 cases ; ceci le porte à 21. Prend effet au prochain chargement de mission.
+tweak.extended_terrain_distance.description   Dessine et embrume le sol une fois et demie plus loin que DISTANCE DU TERRAIN. MAXIMUM d'origine atteint 14 cases ; ceci le porte à 21. Les HERCs ennemis voient, engagent et choisissent leurs cibles une fois et demie plus loin. Le terrain prend effet au prochain chargement de mission.
 tweak.clearer_squad_orders.display_name  Ordres d'escouade plus clairs
 tweak.clearer_squad_orders.description   FLASH COMM indique si chaque ordre va à toute l'escouade ou à une seule machine, F7 nomme le coéquipier sélectionné sur la ligne de message, et chaque boîtier affiche l'ordre en cours. Le jeu original ne dit pas qui entendra une ligne FLASH COMM, F7 ne nomme pas le destinataire, et la ligne OBJECTIVE indique ce que le pilote fait plutôt que ce qu'on lui a ordonné.
 tweak.squadmates_join_fight.display_name  Les coéquipiers rejoignent le combat

@@ -112,8 +112,8 @@ public sealed class TargetSelection {
 
 		int distance = _viewer.Position.ApproxDistanceTo(candidate.Position);
 
-		return (candidate.RadarVisible && distance < Detection.RadarTargetingRange)
-			|| (_viewer.Detects(candidate) && distance < Detection.ContactTargetingRange);
+		return (candidate.RadarVisible && distance < Detection.Scale(_world, Detection.RadarTargetingRange))
+			|| (_viewer.Detects(candidate) && distance < Detection.Scale(_world, Detection.ContactTargetingRange));
 	}
 
 	/// <summary>

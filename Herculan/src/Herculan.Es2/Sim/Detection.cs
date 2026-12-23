@@ -1,4 +1,6 @@
 ﻿using Herculan.Engine.Numerics;
+using Herculan.Engine.Settings;
+using Herculan.Es2.Terrain;
 using Herculan.Es2.World;
 
 namespace Herculan.Es2.Sim;
@@ -102,6 +104,26 @@ public static class Detection {
 	/// docs/retail/simulation/mission-deployment.md, "An object's own two actions".
 	/// </summary>
 	public const int EngagementRange = 50000;
+
+	/// <summary>
+	/// Raises a retail sensor or engagement range by half when
+	/// <see cref="Settings.Es2TweakSettingDefinitions.ExtendedTerrainDistance"/> is on, so a HERC
+	/// that drops or walks in still notices the player at the new horizon. Retail ranges stay as
+	/// they are with the tweak off. This is HERCULAN's own scale.
+	/// </summary>
+	/// <param name="world">The world whose tweaks decide the scale.</param>
+	/// <param name="retailRange">The retail range in world units.</param>
+	public static int Scale(SimWorld world, int retailRange) =>
+		Scale(world.Tweaks, retailRange);
+
+	/// <summary>
+	/// Raises a retail sensor or engagement range by half when
+	/// <see cref="Settings.Es2TweakSettingDefinitions.ExtendedTerrainDistance"/> is on.
+	/// </summary>
+	/// <param name="tweaks">The tweak settings, or null for retail ranges.</param>
+	/// <param name="retailRange">The retail range in world units.</param>
+	public static int Scale(TweakSettings? tweaks, int retailRange) =>
+		TerrainDetail.ScaleRange(retailRange, TerrainDetail.Extended(tweaks));
 
 	/// <summary>
 	/// Whether an object takes part in the sensor model at all.
@@ -210,24 +232,28 @@ public static class Detection {
 			}
 
 			int distance = self.Position.ApproxDistanceTo(other.Position);
+			int scannerRange = Scale(world, ScannerRange);
+			int passiveRadarRange = Scale(world, PassiveRadarRange);
+			int visualRange = Scale(world, VisualRange);
+			int engagementRange = Scale(world, EngagementRange);
 
 			// "Not both painted, and at least one emitting" — the original's own pair of tests, which
 			// stop a pair that is already lit from being re-tested every tick.
 			if ((!self.RadarVisible || !other.RadarVisible)
 					&& (self.ScannerActive || other.ScannerActive)
-					&& distance < ScannerRange
+					&& distance < scannerRange
 					&& LineOfSight(world, self, other)) {
-				if (other.ScannerActive || distance < PassiveRadarRange) {
+				if (other.ScannerActive || distance < passiveRadarRange) {
 					self.EnemySighted(world, other);
 					other.RadarVisible = true;
 				}
 
-				if (self.ScannerActive || distance < PassiveRadarRange) {
+				if (self.ScannerActive || distance < passiveRadarRange) {
 					self.RadarVisible = true;
 				}
 			}
 
-			if (distance >= VisualRange) {
+			if (distance >= visualRange) {
 				continue;
 			}
 
@@ -235,7 +261,7 @@ public static class Detection {
 			// to engagement range is itself a mission event. Both parties latch it and both fire their
 			// own engagement action, which is the third of the four ways a mission action fires.
 			if (self.Detects(other) && other.Detects(self)) {
-				if (distance < EngagementRange) {
+				if (distance < engagementRange) {
 					other.Engaged = true;
 					self.ActivateEngagementAction(world);
 					self.Engaged = true;
@@ -281,6 +307,8 @@ public static class Detection {
 		}
 
 		var objects = world.Objects;
+		int shareRange = Scale(world, ContactShareRange);
+		int engagementRange = Scale(world, EngagementRange);
 		for (int i = 0; i < objects.Count; i++) {
 			var ally = objects[i];
 			if (!InSensorModel(ally) || ally.Side != spotter.Side) {
@@ -288,10 +316,10 @@ public static class Detection {
 			}
 
 			int distance = ally.Position.ApproxDistanceTo(contact.Position);
-			if (distance < ContactShareRange) {
+			if (distance < shareRange) {
 				ally.SetDetects(contact, true);
 
-				if (distance < EngagementRange) {
+				if (distance < engagementRange) {
 					contact.Engaged = true;
 					ally.ActivateEngagementAction(world);
 				}
@@ -316,6 +344,7 @@ public static class Detection {
 		self.RadarVisible = false;
 
 		var objects = world.Objects;
+		int holdRange = Scale(world, ContactHoldRange - 1) + 1;
 		for (int i = 0; i < objects.Count; i++) {
 			var other = objects[i];
 			if (!InSensorModel(other) || other.Side == self.Side || !self.Detects(other)) {
@@ -325,7 +354,7 @@ public static class Detection {
 			int distance = SimMath.FastMagnitude2D(
 				self.Position.X - other.Position.X, self.Position.Y - other.Position.Y);
 
-			if (distance >= ContactHoldRange || !LineOfSight(world, self, other)) {
+			if (distance >= holdRange || !LineOfSight(world, self, other)) {
 				self.SetDetects(other, false);
 				other.SetDetects(self, false);
 			}

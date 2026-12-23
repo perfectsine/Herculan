@@ -417,7 +417,7 @@ public partial class MechObject {
 		}
 
 		if (player.Target is { Neutralised: false } selected
-				&& Position.ApproxDistanceTo(selected.Position) <= AiTargeting.OrdinaryRange
+				&& Position.ApproxDistanceTo(selected.Position) <= Detection.Scale(world, AiTargeting.OrdinaryRange)
 				&& AiTargeting.IsTargetable(world, this, selected, TargetFilter.None)) {
 			EngageOrderedTarget(world, selected);
 			return true;

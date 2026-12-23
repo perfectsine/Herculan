@@ -52,7 +52,7 @@ tweak.enhanced_structures.description   Zeichnet Basen und Bauwerksfahrzeuge mit
 tweak.terrain_flora.display_name  Geländeflora
 tweak.terrain_flora.description   Streut Pflanzen über offenes Gelände, passend zum Theater. Das Originalspiel zeichnet keine. Landeplätze, Straßen, steile Flächen und der Boden um Bauwerke bleiben frei. Ersatzkarten können in ENHANCED\flora neben der ausführbaren Datei oder in der Installation liegen. Der Einsatz selbst bleibt unverändert.
 tweak.extended_terrain_distance.display_name  Erweiterte Geländedistanz
-tweak.extended_terrain_distance.description   Zeichnet und nebelt den Boden um die Hälfte weiter, als GELÄNDEDISTANZ wählt. MAXIMUM im Original reicht 14 Zellen weit; dies hebt das auf 21. Wirkt beim nächsten Laden eines Einsatzes.
+tweak.extended_terrain_distance.description   Zeichnet und nebelt den Boden um die Hälfte weiter, als GELÄNDEDISTANZ wählt. MAXIMUM im Original reicht 14 Zellen weit; dies hebt das auf 21. Feindliche HERCs sehen, greifen an und wählen Ziele ebenfalls um die Hälfte weiter. Das Gelände wirkt beim nächsten Laden eines Einsatzes.
 tweak.clearer_squad_orders.display_name  Klarere Staffelbefehle
 tweak.clearer_squad_orders.description   FLASH COMM kennzeichnet jeden Befehl als ALL oder ONE, F7 nennt den gewählten Staffelkameraden in der Nachrichtenzeile, und jedes Funkgerät zeigt den stehenden Befehl. Das Originalspiel sagt nicht, wer eine FLASH-COMM-Zeile hört, F7 nennt den Empfänger nicht, und die OBJECTIVE-Zeile zeigt, was der Pilot tut, statt was ihm befohlen wurde.
 tweak.squadmates_join_fight.display_name  Staffelkameraden greifen in den Kampf ein
