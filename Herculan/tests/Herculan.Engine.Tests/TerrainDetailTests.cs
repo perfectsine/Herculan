@@ -64,4 +64,22 @@ public sealed class TerrainDetailTests {
 		Assert.Equal(120000, Detection.Scale(tweaks, 80000));
 		Assert.Equal(150000, Detection.Scale(tweaks, AiTargeting.OrdinaryRange));
 	}
+
+	[Fact]
+	public void OverrideWinsOverTheLocalTweak() {
+		var tweaks = new TweakSettings(Es2TweakSettingDefinitions.All, Es2TweakSettingDefinitions.FileName);
+		tweaks.SetSettingValue(Es2TweakSettingDefinitions.ExtendedTerrainDistance, true);
+		try {
+			TerrainDetail.ExtendedOverride = false;
+			Assert.False(TerrainDetail.Extended(tweaks));
+			Assert.Equal(80000, Detection.Scale(tweaks, 80000));
+
+			TerrainDetail.ExtendedOverride = true;
+			tweaks.SetSettingValue(Es2TweakSettingDefinitions.ExtendedTerrainDistance, false);
+			Assert.True(TerrainDetail.Extended(tweaks));
+			Assert.Equal(120000, Detection.Scale(tweaks, 80000));
+		} finally {
+			TerrainDetail.ExtendedOverride = null;
+		}
+	}
 }

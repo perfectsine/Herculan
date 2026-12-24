@@ -106,7 +106,9 @@ public readonly record struct CoopSeat(byte Slot, string Name, bool Occupied);
 /// <param name="Player">The <c>player.mec</c> bytes.</param>
 /// <param name="Counters">The <c>mission.var</c> bytes.</param>
 /// <param name="Text">The <c>mission.str</c> bytes, empty when the mission has none.</param>
-public readonly record struct CoopHandoff(byte Slot, byte[] Script, byte[] Player, byte[] Counters, byte[] Text);
+/// <param name="ExtendedTerrainDistance">Whether the host has the extended-distance tweak on.</param>
+public readonly record struct CoopHandoff(byte Slot, byte[] Script, byte[] Player, byte[] Counters, byte[] Text,
+	bool ExtendedTerrainDistance = false);
 
 /// <summary>Cockpit weapon, shield and pod state a joiner sends with each input tick.</summary>
 /// <param name="Selected">The armed mount.</param>
@@ -267,9 +269,9 @@ public readonly record struct CoopSoundEvent(CoopSoundOp Op, int Id, int X, int 
 public static class CoopProtocol {
 	/// <summary>
 	/// The protocol this build speaks. A mismatch is refused at <see cref="CoopMessage.Hello"/>.
-	/// Version 8 carries cockpit cues, squad radio and the extra snapshot latches.
+	/// Version 9 carries the host's extended-terrain flag on the mission handoff.
 	/// </summary>
-	public const ushort Version = 8;
+	public const ushort Version = 9;
 
 	/// <summary>The default UDP port.</summary>
 	public const int DefaultPort = 7777;
@@ -403,12 +405,14 @@ public static class CoopProtocol {
 		WriteBlob(writer, handoff.Player);
 		WriteBlob(writer, handoff.Counters);
 		WriteBlob(writer, handoff.Text);
+		writer.Write(handoff.ExtendedTerrainDistance);
 		return stream.ToArray();
 	}
 
 	/// <summary>Reads a StartMission.</summary>
 	public static CoopHandoff ReadStartMission(BinaryReader reader) => new(
-		reader.ReadByte(), ReadBlob(reader), ReadBlob(reader), ReadBlob(reader), ReadBlob(reader));
+		reader.ReadByte(), ReadBlob(reader), ReadBlob(reader), ReadBlob(reader), ReadBlob(reader),
+		reader.ReadBoolean());
 
 	/// <summary>Writes an Input.</summary>
 	public static byte[] WriteInput(CoopInput input) {

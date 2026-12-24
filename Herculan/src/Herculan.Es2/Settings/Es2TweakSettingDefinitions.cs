@@ -357,6 +357,15 @@ public static class Es2TweakSettingDefinitions {
 	public static readonly TweakSettingDefinition<bool> FailWhileEngaged = new("tweak.fail_while_engaged", TweakCategory.Functional, defaultValue: false, recommendedValue: false);
 
 	/// <summary>
+	/// A completed mission is announced as successful even while leftover flyers still know about the player and
+	/// are nearby. Retail waits until no hostile nearby is aware of the player or hunting them, so a Landskimmer
+	/// still on the map holds <c>MISSION SUCCESSFUL</c> and a win in <c>results.dat</c>. Failure, escort
+	/// objectives, leftover HERCs, and outnumbered damage still use that retail test. See
+	/// <see cref="Sim.MissionObjectives.EvaluateObjectives"/>.
+	/// </summary>
+	public static readonly TweakSettingDefinition<bool> SuccessIgnoresFlyers = new("tweak.success_ignores_flyers", TweakCategory.Functional, defaultValue: false, recommendedValue: true);
+
+	/// <summary>
 	/// SAVE starts the slot's new name filled in as the pilot's name, the sector and the mission number, for the player to
 	/// edit or ACCEPT, as it always does when clicked with a gamepad. Retail empties the name. See
 	/// <see cref="Shell.ShellSaveScreen.AutoName"/>.
@@ -388,7 +397,7 @@ public static class Es2TweakSettingDefinitions {
 		PreserveSoundPosition, CriticalDamageMessage, ShowSquadmateNumber, HddWeaponIconsOnTop, EverySquadmateReply, FixComputerMessagePreference,
 		FixDefendPositionOrder, FixWeaponDamageRecords,
 		ChargeBarPowerLevel, FlashThroughSecondHit, ShowAltitudeTape, DropPodSoundFromPod, FixRepairDiagramSides,
-		FixTerrainHitPoint, FlyerIgnoresPlayerThrottle, LandskimmerDifficultyTactics, StrandedStingrayClosesIn, GuardHoldsUntilDestroyed, SquadmatesJoinFight, FixAiBugs, FixGunsightDrag, FixRaptorIIPerspective, ResetCountersOnReplay, SquadmateClearOfTransport, FailWhileEngaged,
+		FixTerrainHitPoint, FlyerIgnoresPlayerThrottle, LandskimmerDifficultyTactics, StrandedStingrayClosesIn, GuardHoldsUntilDestroyed, SquadmatesJoinFight, FixAiBugs, FixGunsightDrag, FixRaptorIIPerspective, ResetCountersOnReplay, SquadmateClearOfTransport, FailWhileEngaged, SuccessIgnoresFlyers,
 		AutoFillSaveName, AutoSaveSlot10, ClearerSquadOrders, PlayLastMusicTrack, ShuffleMissionMusic, ChangePbwBeamHue, PerPixelDepthSorting,
 		EnhancedTerrain, EnhancedHercs, EnhancedStructures, TerrainFlora, ExtendedTerrainDistance,
 	};

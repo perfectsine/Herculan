@@ -131,9 +131,10 @@ public sealed partial class MechObject {
 		// A launcher fires the moment it is chosen — the round steers itself. Only a gun waits for the
 		// turret to arrive.
 		// The original's unsigned windows: a gun fires with both residuals in [-1000, 1000).
-		if (weapon.AmmoType != WeaponMount.NotAMissile
-				|| ((ushort)(yaw + AimedFireTolerance) < (ushort)(2 * AimedFireTolerance)
-					&& (ushort)(pitch + AimedFireTolerance) < (ushort)(2 * AimedFireTolerance))) {
+		if (weapon.CanFireThisTick
+				&& (weapon.AmmoType != WeaponMount.NotAMissile
+					|| ((ushort)(yaw + AimedFireTolerance) < (ushort)(2 * AimedFireTolerance)
+						&& (ushort)(pitch + AimedFireTolerance) < (ushort)(2 * AimedFireTolerance)))) {
 			weapon.Fire(this, world);
 
 			if (weapon.WeaponId is WeaponMount.ElfWeaponId or WeaponMount.Elf2WeaponId) {

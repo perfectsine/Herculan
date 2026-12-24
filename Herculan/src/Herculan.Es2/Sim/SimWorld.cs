@@ -439,12 +439,51 @@ public sealed class SimWorld {
 
 	/// <summary>Replaces the travelling shots and beam tracers with the host's, for a joiner drawing from snapshots.</summary>
 	internal void ReplaceNetworkShots(List<Projectile> projectiles, List<Rocket> rockets, List<BeamTracer> tracers) {
+		PreserveInboundWarnings(_rockets, rockets);
 		_projectiles.Clear();
 		_projectiles.AddRange(projectiles);
 		_rockets.Clear();
 		_rockets.AddRange(rockets);
 		_tracers.Clear();
 		_tracers.AddRange(tracers);
+	}
+
+	/// <summary>
+	/// Copies each rebuilt rocket's inbound-warning latch from the closest previous rocket with the
+	/// same owner and subtype. Snapshot apply rebuilds every rocket, and without this a joiner would
+	/// retrigger <see cref="SoundId.MissileInbound"/> every frame. This is HERCULAN's own path.
+	/// </summary>
+	private static void PreserveInboundWarnings(List<Rocket> previous, List<Rocket> next) {
+		if (previous.Count == 0 || next.Count == 0) {
+			return;
+		}
+
+		var used = new bool[previous.Count];
+		foreach (var rocket in next) {
+			int best = -1;
+			int bestDistance = int.MaxValue;
+			for (int i = 0; i < previous.Count; i++) {
+				if (used[i]) {
+					continue;
+				}
+
+				var old = previous[i];
+				if (old.SubtypeId != rocket.SubtypeId || !ReferenceEquals(old.Owner, rocket.Owner)) {
+					continue;
+				}
+
+				int distance = old.Position.ApproxDistanceTo(rocket.Position);
+				if (distance < bestDistance) {
+					best = i;
+					bestDistance = distance;
+				}
+			}
+
+			if (best >= 0) {
+				used[best] = true;
+				rocket.RestoreInboundWarning(previous[best].InboundWarned);
+			}
+		}
 	}
 
 	/// <summary>Replaces drop pods with the host's, for a joiner drawing from snapshots.</summary>

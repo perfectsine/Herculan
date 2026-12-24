@@ -603,7 +603,7 @@ public sealed partial class FlyerObject {
 			bearing = (short)(bearing + short.MinValue);
 			_missileFired = false;
 
-			if (range > profile.AttackTurnInRange) {
+			if (range > Detection.Scale(world, profile.AttackTurnInRange)) {
 				_attackPhase = PhaseRunIn;
 			}
 
@@ -761,7 +761,7 @@ public sealed partial class FlyerObject {
 				continue;
 			}
 
-			if (Position.ApproxDistanceTo(herc.Position) > profile.SquadSearchRange
+			if (Position.ApproxDistanceTo(herc.Position) > Detection.Scale(world, profile.SquadSearchRange)
 					|| !Detection.LineOfSight(world, this, herc)) {
 				continue;
 			}
@@ -784,7 +784,7 @@ public sealed partial class FlyerObject {
 		}
 
 		MechObject? best = null;
-		int bestRange = profile.SquadCommitRange;
+		int bestRange = Detection.Scale(world, profile.SquadCommitRange);
 		for (int i = 0; i < squad.Members.Count; i++) {
 			if (squad.Members[i] is not MechObject herc
 					|| !AiTargeting.IsTargetable(world, this, herc, TargetFilter.RejectOwnClass)) {
@@ -812,7 +812,7 @@ public sealed partial class FlyerObject {
 			&& ReferenceEquals(herc.Group, squad)
 			&& !herc.Destroyed && !herc.Removed
 			&& (profile.HoldSquadLock
-				|| Position.ApproxDistanceTo(herc.Position) <= profile.SquadCommitRange);
+				|| Position.ApproxDistanceTo(herc.Position) <= Detection.Scale(world, profile.SquadCommitRange));
 
 	/// <summary>
 	/// A Regular-or-better fight-back pick: the last attacker, or the closest known human machine
@@ -835,7 +835,7 @@ public sealed partial class FlyerObject {
 		}
 
 		SimObject? best = null;
-		int bestRange = profile.FightBackRange;
+		int bestRange = Detection.Scale(world, profile.FightBackRange);
 		var objects = world.Objects;
 		for (int i = 0; i < objects.Count; i++) {
 			var candidate = objects[i];
@@ -889,7 +889,7 @@ public sealed partial class FlyerObject {
 		}
 
 		SimObject? quarry = null;
-		int best = FlyerDifficultyProfile.CoordinationRange;
+		int best = Detection.Scale(world, FlyerDifficultyProfile.CoordinationRange);
 		var objects = world.Objects;
 		for (int i = 0; i < objects.Count; i++) {
 			if (objects[i] is not FlyerObject other
@@ -925,7 +925,7 @@ public sealed partial class FlyerObject {
 			var candidate = objects[i];
 			if (candidate.Destroyed || candidate.Removed
 					|| Position.ApproxDistanceTo(candidate.Position)
-						> FlyerDifficultyProfile.CoordinationRange) {
+						> Detection.Scale(world, FlyerDifficultyProfile.CoordinationRange)) {
 				continue;
 			}
 
@@ -981,7 +981,7 @@ public sealed partial class FlyerObject {
 
 		int currentRange = Position.ApproxDistanceTo(current.Position);
 		SimObject? peel = null;
-		int best = FlyerDifficultyProfile.RegularFightBackRange;
+		int best = Detection.Scale(world, FlyerDifficultyProfile.RegularFightBackRange);
 		var objects = world.Objects;
 		for (int i = 0; i < objects.Count; i++) {
 			var candidate = objects[i];

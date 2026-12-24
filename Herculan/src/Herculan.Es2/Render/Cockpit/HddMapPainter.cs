@@ -1,8 +1,10 @@
 ﻿using System.Numerics;
 using Herculan.Engine.Gl;
 using Herculan.Engine.Render;
+using Herculan.Engine.Settings;
 using Herculan.Es2.Cockpit;
 using Herculan.Es2.Content;
+using Herculan.Es2.Terrain;
 
 namespace Herculan.Es2.Render.Cockpit;
 
@@ -200,8 +202,10 @@ internal sealed class HddMapPainter {
 		}
 
 		if (marker.RadarRing && color is { } ringColor) {
+			int ringRange = TerrainDetail.ScaleRange(HddMap.RadarRingRange,
+				TerrainDetail.Extended(TweakSettings.Current));
 			AddRing(centerX - (half >> 1) * scale, centerY - (half >> 1) * scale,
-				((long)HddMap.RadarRingRange << HddMapView.ScaleShift) / view.Scale * scale, scale, ringColor);
+				((long)ringRange << HddMapView.ScaleShift) / view.Scale * scale, scale, ringColor);
 		}
 	}
 

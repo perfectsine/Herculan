@@ -183,7 +183,7 @@ public static class TerrainZoneLoader {
 		// The one difference from the original is when: Terrain_SetupVisibleRegion re-reads the
 		// setting every frame, where this reads it once at load. Equivalent while nothing changes the
 		// setting mid-mission, which nothing in this engine does.
-		bool extended = TweakSettings.Current.GetSettingValue(Es2TweakSettingDefinitions.ExtendedTerrainDistance);
+		bool extended = TerrainDetail.Extended(TweakSettings.Current);
 		int detailLod = TerrainDetail.RadiusFor(detailLevel, cellSizeShift, extended);
 
 		int blockMask = (1 << (0x15 - materials[0].BlockShift - cellSizeShift)) - 1;

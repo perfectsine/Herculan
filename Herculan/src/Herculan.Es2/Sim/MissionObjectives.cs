@@ -229,7 +229,10 @@ public sealed class MissionObjectives {
 	/// is still in a fight; an undecided mission answers <see cref="MissionStatus.InProgressEngaged"/>
 	/// there. With <see cref="Settings.Es2TweakSettingDefinitions.FailWhileEngaged"/> on, a failure whose condition
 	/// <see cref="StaysTrue">stays true</see> answers <see cref="MissionStatus.Failed"/> whether the player is clear or
-	/// not; that is this engine's, not retail's.</para>
+	/// not; that is this engine's, not retail's. With
+	/// <see cref="Settings.Es2TweakSettingDefinitions.SuccessIgnoresFlyers"/> on, leftover flyers no longer hold a
+	/// completed mission open; failure, in-progress contact, escort objectives and outnumbered damage still use
+	/// <see cref="IsClearOfThreats"/>.</para>
 	///
 	/// <para>Besides <see cref="Evaluate"/>, <see cref="MissionResults.Write"/> calls it directly as the
 	/// mission ends, and <see cref="MissionStatus.Complete"/> is the only answer that wins.</para>
@@ -278,10 +281,28 @@ public sealed class MissionObjectives {
 		}
 
 		bool clear = IsClearOfThreats(world, player);
+		bool decidedClear = !lost && allMet
+			? PlayerClearForSuccess(world, player, clear)
+			: clear;
 
 		return lost || allMet
-			? clear ? lost ? MissionStatus.Failed : MissionStatus.Complete : MissionStatus.DecidedButEngaged
+			? decidedClear ? lost ? MissionStatus.Failed : MissionStatus.Complete : MissionStatus.DecidedButEngaged
 			: clear ? MissionStatus.InProgress : MissionStatus.InProgressEngaged;
+	}
+
+	/// <summary>
+	/// Whether the player is clear enough to announce success. Retail uses
+	/// <see cref="IsClearOfThreats"/>. With
+	/// <see cref="Settings.Es2TweakSettingDefinitions.SuccessIgnoresFlyers"/> on, leftover flyers no
+	/// longer hold a completed mission open. This is HERCULAN's own path.
+	/// </summary>
+	private static bool PlayerClearForSuccess(SimWorld world, MechObject player, bool retailClear) {
+		if (retailClear
+				|| !world.Tweaks.GetSettingValue(Settings.Es2TweakSettingDefinitions.SuccessIgnoresFlyers)) {
+			return retailClear;
+		}
+
+		return ClearOfThreats(world, player, ignoreFlyers: true);
 	}
 
 	/// <summary>
@@ -397,7 +418,14 @@ public sealed class MissionObjectives {
 	/// </summary>
 	/// <param name="world">The world.</param>
 	/// <param name="subject">The machine to test.</param>
-	public static bool IsClearOfThreats(SimWorld world, SimObject subject) {
+	public static bool IsClearOfThreats(SimWorld world, SimObject subject) =>
+		ClearOfThreats(world, subject, ignoreFlyers: false);
+
+	/// <summary>
+	/// The walk <see cref="IsClearOfThreats"/> runs. <paramref name="ignoreFlyers"/> is HERCULAN's
+	/// success-only departure: leftover flyers drop out of the player's success gate and nothing else.
+	/// </summary>
+	private static bool ClearOfThreats(SimWorld world, SimObject subject, bool ignoreFlyers) {
 		if (subject.Group is not { } subjectGroup) {
 			return true;
 		}
@@ -409,7 +437,8 @@ public sealed class MissionObjectives {
 			var other = objects[i];
 
 			if (other.Removed || other.AwaitingDeployment || other.Group is not { } otherGroup
-					|| otherGroup.Side == subjectGroup.Side || other.OutOfAction) {
+					|| otherGroup.Side == subjectGroup.Side || other.OutOfAction
+					|| (ignoreFlyers && other is FlyerObject)) {
 				continue;
 			}
 
@@ -421,9 +450,9 @@ public sealed class MissionObjectives {
 			}
 
 			if (knows) {
-				int range = ReferenceEquals(SimObject.SelectedTargetOf(other), subject)
+				int range = Detection.Scale(world, ReferenceEquals(SimObject.SelectedTargetOf(other), subject)
 					? DesignatedThreatRange
-					: ThreatRange;
+					: ThreatRange);
 
 				if (subject.Position.ApproxDistanceTo(other.Position) < range) {
 					return false;

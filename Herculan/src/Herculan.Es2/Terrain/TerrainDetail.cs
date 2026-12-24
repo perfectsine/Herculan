@@ -45,13 +45,20 @@ public static class TerrainDetail {
 	public const int ExtendedDenominator = 2;
 
 	/// <summary>
+	/// When set, overrides every local extended-distance reading. A co-op joiner uses the host's
+	/// flag for the mission so draw distance and sensor ranges match the authoritative sim.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	public static bool? ExtendedOverride { get; set; }
+
+	/// <summary>
 	/// Whether <paramref name="tweaks"/> has the extended-distance tweak on. A missing catalog
 	/// reads as off, matching <see cref="Es2TweakSettingDefinitions.ExtendedTerrainDistance"/>'s
-	/// default.
+	/// default. <see cref="ExtendedOverride"/> wins when a co-op host has sent its own flag.
 	/// </summary>
 	/// <param name="tweaks">The world's tweak settings, or null for retail ranges.</param>
 	public static bool Extended(TweakSettings? tweaks) =>
-		tweaks?.GetSettingValue(Es2TweakSettingDefinitions.ExtendedTerrainDistance) == true;
+		ExtendedOverride ?? tweaks?.GetSettingValue(Es2TweakSettingDefinitions.ExtendedTerrainDistance) == true;
 
 	/// <summary>
 	/// Raises a retail world-unit range by the same half the draw radius grows, when

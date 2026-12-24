@@ -610,12 +610,15 @@ public sealed class ShellHost : IDisposable {
 			return;
 		}
 
-		if (session.TakeCareer() is { } career) {
-			_loop.AdoptRemoteCareer(career);
-		}
-
+		// The host sends the debrief, then loads the next mission and broadcasts that career. Taking
+		// the debrief first keeps a joiner from adopting the next mission and only then putting the
+		// previous debrief up.
 		if (session.TakeDebrief() is { } debrief) {
 			_loop.ShowRemoteDebrief(debrief);
+		}
+
+		if (session.TakeCareer() is { } career) {
+			_loop.AdoptRemoteCareer(career);
 		}
 	}
 

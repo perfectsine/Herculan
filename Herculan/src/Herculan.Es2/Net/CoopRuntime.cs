@@ -4,6 +4,7 @@ using Herculan.Es2.Scene;
 using Herculan.Es2.Sim;
 using Herculan.Es2.Sim.Ai;
 using Herculan.Es2.Shell;
+using Herculan.Es2.Terrain;
 using Herculan.Es2.World;
 
 namespace Herculan.Es2.Net;
@@ -154,6 +155,10 @@ public static class CoopRuntime {
 		_lastJoinerSingleFire = false;
 		_awaitingHostWeaponEcho = false;
 		_lastAppliedJoinerWeapon.Clear();
+		if (IsJoiner) {
+			TerrainDetail.ExtendedOverride = Session?.HostExtendedTerrain;
+		}
+
 		Session?.ClearMissionTraffic();
 		if (Session == null) {
 			scene.LocalPilot = scene.PlayerMech;
@@ -583,6 +588,7 @@ public static class CoopRuntime {
 		_lastJoinerSingleFire = false;
 		_awaitingHostWeaponEcho = false;
 		_lastAppliedJoinerWeapon.Clear();
+		TerrainDetail.ExtendedOverride = null;
 	}
 
 	private static void PlayRemoteSound(SimWorld world, CoopSoundEvent sound) {

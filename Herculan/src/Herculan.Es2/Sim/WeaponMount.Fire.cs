@@ -96,9 +96,16 @@ public sealed partial class WeaponMount {
 	public bool CanFire => Kind switch {
 		WeaponMountKind.Ammunition => !Disabled && RefireTimer == 0 && ChargeTarget != 0,
 		WeaponMountKind.Energy => !Disabled && RefireTimer == 0 && ChargeThreshold <= Charge,
-		WeaponMountKind.Elf => SimClock.LegacyPulse && ElfCanFire,
+		WeaponMountKind.Elf => ElfCanFire,
 		_ => false,
 	};
+
+	/// <summary>
+	/// Whether this tick may fire. An ELF's beam stays on the 25 Hz pulse so a 60 Hz clock does not
+	/// empty it 2.4× fast. Readiness itself stays <see cref="CanFire"/>, which the HUD and the chain
+	/// read every frame. This is HERCULAN's own gate.
+	/// </summary>
+	public bool CanFireThisTick => CanFire && (Kind != WeaponMountKind.Elf || SimClock.LegacyPulse);
 
 	/// <summary>
 	/// <c>ElfMount_CanFire</c> (<c>0040eda0</c>), the ELF class's vtable <c>+0x2c</c> — <b>why an ELF cannot be re-triggered

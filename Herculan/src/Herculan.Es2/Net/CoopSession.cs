@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
+using Herculan.Engine.Settings;
+using Herculan.Es2.Terrain;
 using LiteNetLib;
 using LiteNetLib.Utils;
 
@@ -64,6 +66,9 @@ public sealed class CoopSession : IDisposable {
 
 	/// <summary>The handoff a joiner received, until the simulator takes it.</summary>
 	public CoopHandoff? PendingHandoff { get; private set; }
+
+	/// <summary>The host's extended-terrain flag from the last StartMission, for a joiner.</summary>
+	public bool HostExtendedTerrain { get; private set; }
 
 	/// <summary>The latest snapshot bytes, or null.</summary>
 	public byte[]? LatestSnapshot { get; private set; }
@@ -153,8 +158,9 @@ public sealed class CoopSession : IDisposable {
 			return;
 		}
 
+		bool extended = TerrainDetail.Extended(TweakSettings.Current);
 		foreach (var (slot, peer) in _slotPeers) {
-			var handoff = new CoopHandoff(slot, script, player, counters, text);
+			var handoff = new CoopHandoff(slot, script, player, counters, text, extended);
 			peer.Send(CoopProtocol.WriteStartMission(handoff), DeliveryMethod.ReliableOrdered);
 		}
 	}
@@ -367,6 +373,7 @@ public sealed class CoopSession : IDisposable {
 			case CoopMessage.StartMission when Role == CoopRole.Joiner:
 				PendingHandoff = CoopProtocol.ReadStartMission(binary);
 				AssignedSlot = PendingHandoff.Value.Slot;
+				HostExtendedTerrain = PendingHandoff.Value.ExtendedTerrainDistance;
 				break;
 			case CoopMessage.Input when Role == CoopRole.Host:
 				if (_peerSlots.TryGetValue(peer, out byte slot)) {

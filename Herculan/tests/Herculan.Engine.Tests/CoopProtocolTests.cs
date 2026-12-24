@@ -75,13 +75,14 @@ public sealed class CoopProtocolTests {
 			Assert.Equal(order, CoopProtocol.ReadSquadOrder(reader));
 		}
 
-		var handoff = new CoopHandoff(2, [1, 2], [3], [4, 5, 6], [7]);
+		var handoff = new CoopHandoff(2, [1, 2], [3], [4, 5, 6], [7], ExtendedTerrainDistance: true);
 		byte[] start = CoopProtocol.WriteStartMission(handoff);
 		using (var reader = Reader(start)) {
 			Assert.Equal(CoopMessage.StartMission, (CoopMessage)reader.ReadByte());
 			var parsed = CoopProtocol.ReadStartMission(reader);
 			Assert.Equal(2, parsed.Slot);
 			Assert.Equal(new byte[] { 1, 2 }, parsed.Script);
+			Assert.True(parsed.ExtendedTerrainDistance);
 		}
 	}
 
@@ -111,7 +112,7 @@ public sealed class CoopProtocolTests {
 
 	[Fact]
 	public void CareerHangarAndDebriefRoundTrip() {
-		Assert.Equal(8, CoopProtocol.Version);
+		Assert.Equal(9, CoopProtocol.Version);
 
 		var career = new CoopCareerState(true, 1, [1, 2, 3], [4], [5, 6], [7, 8, 9]);
 		byte[] careerBytes = CoopProtocol.WriteCareerState(career);

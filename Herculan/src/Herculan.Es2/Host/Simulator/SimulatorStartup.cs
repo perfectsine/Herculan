@@ -10,9 +10,11 @@ using Herculan.Engine.Platform;
 using Herculan.Es2.Audio;
 using Herculan.Es2.Content;
 using Herculan.Es2.Input;
+using Herculan.Es2.Net;
 using Herculan.Es2.Scene;
 using Herculan.Es2.Shell;
 using Herculan.Es2.Sim;
+using Herculan.Es2.Terrain;
 using Herculan.Es2.World;
 
 namespace Herculan.Es2.Host.Simulator;
@@ -107,6 +109,10 @@ static class SimulatorStartup {
 		Console.WriteLine($"Mounted archives: {string.Join(", ", content.MountedArchives)}");
 
 		loading.Show(content, scriptPath);
+
+		TerrainDetail.ExtendedOverride = CoopRuntime.IsJoiner
+			? CoopRuntime.Session?.HostExtendedTerrain
+			: null;
 
 		MissionScene scene;
 		try {

@@ -309,16 +309,26 @@ public sealed class Rocket {
 	/// <summary><c>missile+0x06</c> — the latch that holds the warning to once per approach.</summary>
 	private bool _warned;
 
+	/// <summary>Whether this missile has already sounded its inbound warning for the current approach.</summary>
+	internal bool InboundWarned => _warned;
+
+	/// <summary>
+	/// Restores the inbound-warning latch after a co-op snapshot rebuilds the rocket. This is
+	/// HERCULAN's own path.
+	/// </summary>
+	/// <param name="warned">The latch the previous presentation copy held.</param>
+	internal void RestoreInboundWarning(bool warned) => _warned = warned;
+
 	/// <summary>
 	/// <c>Rocket_TickUpdate</c>'s missile-inbound warning. A missile whose owner is not locally piloted
 	/// plays <see cref="SoundId.MissileInbound"/> when it is inside <see cref="InboundWarningRange"/>
 	/// of the camera with the latch clear, and sets the latch; outside that range the latch clears, so
-	/// a missile that leaves and comes back warns again. The player's own missiles never warn. The
-	/// warning is a cockpit tone, played through <c>Sound_Play</c>, not a positional sound. See
-	/// docs/retail/simulation/rockets.md ("Flight").
+	/// a missile that leaves and comes back warns again. A human-flown machine's own missiles never
+	/// warn, and in co-op that includes every squadmate. The warning is a cockpit tone, played through
+	/// <c>Sound_Play</c>, not a positional sound. See docs/retail/simulation/rockets.md ("Flight").
 	/// </summary>
 	internal void InboundWarningTick(SimWorld world) {
-		if (Owner is MechObject { CockpitLocal: true }) {
+		if (Owner is { LocallyPiloted: true }) {
 			return;
 		}
 
