@@ -284,6 +284,18 @@ public sealed class ShellArmoryScreen {
 	}
 
 	/// <summary>
+	/// Rebinds the screen to a hangar the co-op host just sent, keeping the lit weapon row.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="hangar">The hangar read from the host's career.</param>
+	/// <param name="manualBuild">Whether weapons are built by hand.</param>
+	public void Refresh(ShellHangar hangar, bool manualBuild) {
+		_hangar = hangar;
+		ManualBuild = manualBuild;
+		RefreshAfterScrap();
+	}
+
+	/// <summary>
 	/// <c>Armory_RefreshRows</c> (<c>00449329</c>): a weapon still locked has its row disabled and its
 	/// four columns set to <c>0x10</c>, the background, so the list shows a gap; every other row is live
 	/// in <c>0x27</c>.

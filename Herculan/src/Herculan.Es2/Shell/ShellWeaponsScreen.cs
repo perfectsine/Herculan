@@ -264,6 +264,38 @@ public sealed class ShellWeaponsScreen {
 	}
 
 	/// <summary>
+	/// Rebinds the screen to a hangar the co-op host just sent, keeping the selected bay,
+	/// hardpoint and weapon row when they are still valid. A career refresh is not a tab
+	/// entry, so fitting a weapon does not jump the squad panel back to the first bay.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="hangar">The hangar read from the host's career.</param>
+	public void Refresh(ShellHangar hangar) {
+		_hangar = hangar;
+		int bay = SelectedBay;
+		int hardpoint = SelectedHardpoint;
+		int row = SelectedRow;
+		if (hangar.Bay(bay) is not { IsBuilt: true }) {
+			Enter(hangar, hangar.FirstBuiltBay());
+			return;
+		}
+
+		SelectedBay = bay;
+		RefreshRows();
+		if (hardpoint >= 0 && Machine is { } machine && hardpoint < machine.MountCapacity) {
+			SelectedHardpoint = -1;
+			SelectHardpoint(hardpoint);
+			return;
+		}
+
+		SelectedHardpoint = -1;
+		_outline = null;
+		if (row >= 0) {
+			SelectRow(row, fit: false);
+		}
+	}
+
+	/// <summary>
 	/// <c>Squad_SelectBay</c> (<c>0043d64d</c>)'s arming arm: an empty bay and an unfinished machine are
 	/// refused. Otherwise the hardpoint and the old bay's outline are cleared, row 0 selected, and the
 	/// bay taken. Returns whether the bay moved.

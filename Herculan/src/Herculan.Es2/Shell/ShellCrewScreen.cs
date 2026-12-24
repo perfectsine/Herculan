@@ -161,6 +161,23 @@ public sealed class ShellCrewScreen {
 	}
 
 	/// <summary>
+	/// Rebinds the screen to a hangar the co-op host just sent, keeping the selected row and
+	/// putting that row's current bay on the squad panel. This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="hangar">The hangar read from the host's career.</param>
+	public void Refresh(ShellHangar hangar) {
+		_hangar = hangar;
+		if (SelectedRow < 0 || SelectedRow >= RowCount) {
+			SelectedRow = 0;
+		}
+
+		int bay = RowPilot(SelectedRow)?.Bay ?? SelectedBay;
+		if (ShellSquadPanel.CanSelectForCrew(_hangar, bay, SelectedRow)) {
+			SelectedBay = bay;
+		}
+	}
+
+	/// <summary>
 	/// <c>Crew_SelectRow</c> (<c>00441b85</c>), which a row and its portrait both answer with: moves the
 	/// bay to the row's pilot's — the player's own bay for row 0, none for a row with no pilot — and
 	/// only then makes the row the selected one, so the Razor test inside the move sees the row being

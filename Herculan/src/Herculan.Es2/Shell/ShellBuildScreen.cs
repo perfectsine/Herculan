@@ -158,6 +158,20 @@ public sealed class ShellBuildScreen {
 	}
 
 	/// <summary>
+	/// Rebinds the screen to a hangar the co-op host just sent, keeping the selected bay and
+	/// chassis. This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="hangar">The hangar read from the host's career.</param>
+	/// <param name="queuedKilograms">The salvage the build queue has already committed.</param>
+	public void Refresh(ShellHangar hangar, int queuedKilograms) {
+		_hangar = hangar;
+		QueuedKilograms = queuedKilograms;
+		if (SelectedBay < 0 || SelectedBay >= ShellHangar.BayCount) {
+			SelectedBay = hangar.FirstBuiltBay();
+		}
+	}
+
+	/// <summary>
 	/// Whether the selected row's name is drawn lit. <c>Build_GateRows</c> (<c>00446835</c>) rewrites
 	/// every row's name colour on entry, the selected row's included, and only a selection that moves
 	/// lights it again — so re-entering with chassis 0 still selected leaves its border lit and its name

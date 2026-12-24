@@ -228,6 +228,23 @@ sealed class MissionTabScreens {
 		_missionTexts = ShellMissionTexts.Load(files, game);
 	}
 
+	/// <summary>
+	/// A later career packet for the same mission: reload the briefing texts and drop the map so
+	/// the next briefing visit rebuilds it, without replaying the briefing or debrief movie.
+	/// This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="files">The working files the career packet wrote.</param>
+	/// <param name="game">The save the host sent.</param>
+	public void RefreshAfterCareer(ShellWorkingFiles files, HercWorks.Core.Data.File.Sav.PlayerSave game) {
+		_missionMap = null;
+		_missionTexts = ShellMissionTexts.Load(files, game);
+		if (_screen.SelectedTab == ShellScreen.MissionTab && _viewUp == ShellMissionView.Briefing) {
+			_missionScreen.RefreshBriefingTexts(_missionTexts, _canvas.Art.Sprites?.Font(ShellArt.ScreenFont));
+			_missionMap = _game.LoadedGame != null ? ShellMap.Load(_installRoot, _game.WorkingFiles, _content) : null;
+			_missionMap?.FinishIntro();
+		}
+	}
+
 	/// <summary>Clears the campaign map's first-show flag (DAT_004778aa), so the tab next opens on the map.</summary>
 	public void ClearMapShown() => _mapShown = false;
 

@@ -406,6 +406,20 @@ public sealed class ShellMissionScreen {
 	}
 
 	/// <summary>
+	/// Reloads the three briefing texts after a co-op career packet, keeping the text that is
+	/// already up. This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="texts">The briefing assembled from the host's career.</param>
+	/// <param name="font">The screen font.</param>
+	public void RefreshBriefingTexts(ShellMissionTexts texts, HudFont? font) {
+		var shown = ShownText;
+		Box(ShellMissionButton.Briefing).SetText(texts.Briefing, font);
+		Box(ShellMissionButton.Objectives).SetText(texts.Objectives, font);
+		Box(ShellMissionButton.Intelligence).SetText(texts.Intelligence, font);
+		ShowText(shown);
+	}
+
+	/// <summary>
 	/// <c>Mission_Show(0)</c>: <c>Mission_LoadPictures</c> puts <c>th_earth</c> in the map grid below
 	/// stage 5 and <c>th_moon</c> from it, as part 0 at the grid's origin with no remap; the stage's text
 	/// fills box 0 and goes up; and the map panel is titled <c>"%s %s"</c> of the sector's name,

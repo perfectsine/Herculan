@@ -39,6 +39,10 @@ sealed class CampaignScreens {
 	private Action _loadFailed = () => { };
 	private string _trainingLabel = string.Empty;
 
+	// Set while a joiner adopts a career packet for the mission already up, so the hangar and
+	// mission screens keep their place instead of treating the packet as a new load.
+	private bool _careerRefresh;
+
 	public CampaignScreens(string installRoot, GameContent content, GameInProgress game, ShellSaveScreen saveScreen, HangarTabs hangar,
 			MissionTabScreens mission, TabNavigation navigation, StartupScreen startup, ShellMovies movies, ShellCanvas canvas,
 			ShellDialogs dialogs, ShellScreen screen, ShellOutcome outcome, FrontEndWindow window, WidgetEvents widgets,
@@ -61,6 +65,12 @@ sealed class CampaignScreens {
 
 		// The mission map rebuilt on the briefing's next visit, and the repair screen on the adopted hangar.
 		_campaign.Adopted += (adopted, files) => {
+			if (_careerRefresh) {
+				_mission.RefreshAfterCareer(files, adopted);
+				_hangar.RefreshFromCareer();
+				return;
+			}
+
 			_mission.OnAdopted(files, adopted);
 			_hangar.OnAdopted();
 		};
@@ -129,16 +139,24 @@ sealed class CampaignScreens {
 	/// <returns>Whether a game was adopted.</returns>
 	public bool AdoptRemoteCareer(CoopCareerState state) {
 		bool first = !_game.InProgress;
+		int stage = _game.CampaignStage;
+		int mission = _game.MissionInStage;
 		if (CoopCareer.Apply(CoopRuntime.JoinerWorkingDirectory(), _game, state) is not { } adopted) {
 			return false;
 		}
 
 		bool movieAlreadyQueued = _mission.BriefingMovieWasQueued;
+		bool sameMission = !first && _game.CampaignStage == stage && _game.MissionInStage == mission;
+		_careerRefresh = sameMission;
 		_campaign.AdoptRemote(adopted.Game, adopted.Hangar, adopted.Files);
+		_careerRefresh = false;
 		if (first && _game.Mode == ShellCampaignMode.Campaign) {
 			_screen.ReturnToFrame(_game.Mode);
 			_navigation.ShowMissionView();
-		} else if (!first) {
+		} else if (!first && !sameMission) {
+			_screen.ReturnToFrame(_game.Mode);
+			_navigation.ShowMissionView();
+		} else if (sameMission) {
 			_mission.RestoreBriefingAfterCareer(movieAlreadyQueued);
 		}
 
@@ -303,6 +321,12 @@ sealed class CampaignScreens {
 	// (MissionNameDialog_OnUseDefault, 0044d55a) loads the career position's mission, the other
 	// (MissionNameDialog_OnLoad, 0044d5bd) the typed one.
 	private void ClickMissionName(ShellMissionNameButton button) {
+		if (CoopRuntime.IsJoiner) {
+			_dialogs.MissionName.Close();
+			_repaint();
+			return;
+		}
+
 		_dialogs.MissionName.Close();
 		LoadCurrentMission(button == ShellMissionNameButton.UseDefault ? null : _dialogs.MissionName.LoadPath);
 	}

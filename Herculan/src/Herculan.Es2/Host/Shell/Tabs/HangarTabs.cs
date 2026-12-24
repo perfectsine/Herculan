@@ -134,6 +134,23 @@ sealed class HangarTabs {
 		_armoryScreen?.Enter(_game.Hangar, _game.ManualWeaponBuild());
 	}
 
+	/// <summary>
+	/// A co-op career packet that did not change the mission: rebind the hangar screens and keep
+	/// each one's bay, hardpoint and row. This is HERCULAN's own path.
+	/// </summary>
+	public void RefreshFromCareer() {
+		int queued = _armoryCatalog.QueuedTotal(_game.Hangar);
+		_repairScreen.RepairMode = _game.Options[GameInProgress.RepairOption];
+		_repairScreen.Refresh(_game.Hangar, queued);
+		_weaponsScreen?.Refresh(_game.Hangar);
+		if (_buildScreen != null) {
+			_buildScreen.Refresh(_game.Hangar, queued);
+		}
+
+		_crewScreen?.Refresh(_game.Hangar);
+		_armoryScreen?.Refresh(_game.Hangar, _game.ManualWeaponBuild());
+	}
+
 	/// <summary>Applies a joiner's hangar command on the host and broadcasts the career.</summary>
 	/// <param name="command">The command.</param>
 	public void ApplyRemote(CoopHangarCommand command) {
@@ -141,13 +158,7 @@ sealed class HangarTabs {
 			return;
 		}
 
-		int bay = _repairScreen.SelectedBay;
-		_repairScreen = NewRepairScreen();
-		_repairScreen.SelectBay(bay);
-		_weaponsScreen?.Enter(_game.Hangar, bay);
-		_buildScreen?.Enter(_game.Hangar, bay);
-		_crewScreen?.Enter(_game.Hangar, bay);
-		_armoryScreen?.Enter(_game.Hangar, _game.ManualWeaponBuild());
+		RefreshFromCareer();
 		_repaint();
 		CoopRuntime.BroadcastCareer(_game);
 	}

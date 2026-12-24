@@ -125,6 +125,58 @@ public sealed class CoopCareerPrepTests : IDisposable {
 	}
 
 	[Fact]
+	public void WeaponsRefreshKeepsTheSelectedBayAndHardpointAfterAFit() {
+		if (HostCareer() is not { } career) {
+			return;
+		}
+
+		var hangar = career.Game.Hangar;
+		int first = hangar.FirstBuiltBay();
+		int bay = SecondBuiltBay(hangar, first);
+		Assert.True(bay >= 0, "the starting hangar needs a second built machine");
+		Assert.True(hangar.Bay(bay) is { MountCapacity: > 0 });
+
+		var screen = new ShellWeaponsScreen(hangar, bay);
+		Assert.True(screen.ClickRoster(bay) || screen.SelectedBay == bay);
+		Assert.True(screen.SelectHardpoint(0));
+		int weapon = FirstOwnedWeapon(hangar);
+		int row = ShellWeaponsScreen.RowOfWeapon(weapon);
+		if (row >= 0 && hangar.WeaponsOwned(weapon) > 0) {
+			Assert.True(screen.SelectRow(row, fit: true));
+		}
+
+		career.Game.Hangar.Store(career.Game.LoadedGame!);
+		var restored = ShellHangar.From(career.Game.LoadedGame!);
+		screen.Refresh(restored);
+
+		Assert.Equal(bay, screen.SelectedBay);
+		Assert.Equal(0, screen.SelectedHardpoint);
+		Assert.Equal(ShellWeaponsScreen.RowOfWeapon(restored.Bay(bay)!.WeaponAt(0)), screen.SelectedRow);
+	}
+
+	[Fact]
+	public void RepairRefreshKeepsTheSelectedBayAndComponent() {
+		if (HostCareer() is not { } career) {
+			return;
+		}
+
+		var hangar = career.Game.Hangar;
+		int first = hangar.FirstBuiltBay();
+		int bay = SecondBuiltBay(hangar, first);
+		Assert.True(bay >= 0);
+
+		var screen = new ShellRepairScreen(hangar, bay: bay);
+		Assert.True(screen.SelectBay(bay) || screen.SelectedBay == bay);
+		screen.Select(0, 0);
+		career.Game.Hangar.Store(career.Game.LoadedGame!);
+		screen.Refresh(ShellHangar.From(career.Game.LoadedGame!), queuedKilograms: 0);
+
+		Assert.Equal(bay, screen.SelectedBay);
+		Assert.Equal(0, screen.SelectedColumn);
+		Assert.Equal(0, screen.SelectedRow);
+	}
+
+	[Fact]
 	public void CaptureExportsPlayerMecFromTheHangarAfterPrep() {
 		if (HostCareer() is not { } career) {
 			return;
@@ -212,5 +264,15 @@ public sealed class CoopCareerPrepTests : IDisposable {
 		}
 
 		return 0;
+	}
+
+	private static int SecondBuiltBay(ShellHangar hangar, int first) {
+		for (int bay = 0; bay < ShellHangar.BayCount; bay++) {
+			if (bay != first && hangar.Bay(bay) is { IsBuilt: true }) {
+				return bay;
+			}
+		}
+
+		return -1;
 	}
 }

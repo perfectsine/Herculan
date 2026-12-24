@@ -91,7 +91,7 @@ public sealed class ShellRepairScreen {
 	private static readonly ShellRect TotalRepairButtonRect = new(0xf, 0x3f, 0x78, 0x4e);
 	private static readonly ShellRect ScrapButtonRect = new(0xf, 0x17, 0x78, 0x26);
 
-	private readonly ShellHangar _hangar;
+	private ShellHangar _hangar;
 	private readonly ShellRepairCosts? _costs;
 	private readonly ShellRepairDiagrams? _diagrams;
 	private int _column;
@@ -230,6 +230,33 @@ public sealed class ShellRepairScreen {
 		TakeSnapshot();
 		_column = 0;
 		_row = 0;
+	}
+
+	/// <summary>
+	/// Rebinds the screen to a hangar the co-op host just sent, keeping the selected bay and
+	/// component when they are still valid. A career refresh is not a tab entry, so the
+	/// selection does not jump back to the first bay. This is HERCULAN's own path.
+	/// </summary>
+	/// <param name="hangar">The hangar read from the host's career.</param>
+	/// <param name="queuedKilograms">The salvage the build queue has already committed.</param>
+	public void Refresh(ShellHangar hangar, int queuedKilograms) {
+		_hangar = hangar;
+		QueuedKilograms = queuedKilograms;
+		int column = _column;
+		int row = _row;
+		if (Machine is not { IsBuilt: true }) {
+			SelectedBay = _hangar.FirstBuiltBay();
+			_column = 0;
+			_row = 0;
+		} else {
+			_column = 0;
+			_row = 0;
+			if (column != 0 || row != 0) {
+				Select(column, row);
+			}
+		}
+
+		TakeSnapshot();
 	}
 
 	/// <summary>
